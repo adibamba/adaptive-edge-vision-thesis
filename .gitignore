@@ -1,0 +1,45 @@
+# Python / environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.env
+
+# Secrets: never commit
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+*credentials*
+*secret*
+
+# Data, weights, large or regenerable files
+data/
+datasets/
+coco*/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+logs/*.npz
+!logs/val2017_person.npz
+experiments/**/check/
+
+# Drafts that should not be public before submission
+*.docx
+*.pptx
+*.pdf
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+*.zip
+_kit/
+*.bak*
+PUBLISH_STEPS.md

@@ -1,0 +1,19 @@
+seed 0 pretrain acc 0.895 {'frozen': 0.759, 'pc': 0.807, 'bp': 0.808, 'hybrid': 0.808, 'oracle': 0.808}
+seed 1 pretrain acc 0.891 {'frozen': 0.759, 'pc': 0.806, 'bp': 0.808, 'hybrid': 0.808, 'oracle': 0.808}
+seed 2 pretrain acc 0.888 {'frozen': 0.767, 'pc': 0.806, 'bp': 0.808, 'hybrid': 0.808, 'oracle': 0.808}
+seed 3 pretrain acc 0.885 {'frozen': 0.761, 'pc': 0.805, 'bp': 0.806, 'hybrid': 0.806, 'oracle': 0.806}
+seed 4 pretrain acc 0.889 {'frozen': 0.754, 'pc': 0.803, 'bp': 0.805, 'hybrid': 0.805, 'oracle': 0.804}
+
+strategy  acc_all  acc_drift acc_recov  final_clean  bp_steps  calm_bp  switches
+frozen   0.760±0.004 0.509±0.012 0.911±0.004 0.890±0.003 0 0.0 0.0
+pc       0.806±0.001 0.638±0.003 0.904±0.004 0.893±0.002 0 0.0 0.0
+bp       0.807±0.001 0.644±0.004 0.901±0.004 0.891±0.002 800 500.0 0.0
+hybrid   0.807±0.001 0.644±0.004 0.902±0.004 0.890±0.003 348 48.4 7.6
+oracle   0.807±0.001 0.643±0.004 0.901±0.004 0.891±0.003 300 0.0 6.0
+detect delay (seed-wise, per episode): [[0, 0, 0], [0, 1, 0], [0, 1, 0], [0, 0, 0], [0, 1, 0]]
+frozen MACs 1.95e+09  up 0.00e+00 B  down 0.00e+00 B
+pc MACs 4.89e+09  up 0.00e+00 B  down 0.00e+00 B
+bp MACs 1.95e+09  up 3.02e+07 B  down 1.63e+07 B
+hybrid MACs 3.61e+09  up 1.35e+07 B  down 7.42e+06 B
+oracle MACs 3.79e+09  up 1.16e+07 B  down 6.40e+06 B
+break-even e_byte/e_mac  hybrid=pc: 56.23413251903491  hybrid=bp: 63.09573444801933  pc=bp: 56.23413251903491

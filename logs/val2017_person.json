@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-10-29T10:45:31.586433+00:00",
+  "extractor": "yolov8n",
+  "pipeline_test_only": false,
+  "task": "person clearly visible (1) vs no person annotation (0)",
+  "labels": "COCO val2017 ground truth annotations (not YOLO guesses)",
+  "min_person_area_px2": 1024.0,
+  "balanced": true,
+  "seed": 0,
+  "photos": 2000,
+  "per_split": {
+    "train": {
+      "photos": 1200,
+      "person_fraction": 0.5
+    },
+    "val": {
+      "photos": 400,
+      "person_fraction": 0.5
+    },
+    "test": {
+      "photos": 400,
+      "person_fraction": 0.5
+    }
+  },
+  "available": {
+    "person": 2386,
+    "no_person": 2307,
+    "ambiguous_excluded": 307
+  },
+  "note": "split by photo; val2017 was not used to update YOLOv8n weights (trained on train2017)"
+}

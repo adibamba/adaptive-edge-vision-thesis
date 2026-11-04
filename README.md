@@ -1,0 +1,232 @@
+# Adaptive Energy-Aware Learning Selection between Predictive Coding and Backpropagation for Edge Vision Surveillance
+
+Master's thesis code and results. The idea: an edge camera adapts a small classifier head **locally with Predictive Coding (PC)**, or sends the update to a **cloud Backpropagation (BP)** service, and a controller chooses between them to save energy at acceptable accuracy.
+
+> **Status (November 2026): work in progress.**
+> All accuracy numbers below are measured on held-out data. **All energy numbers are modelled** (counted operations and transmitted bytes, swept over an assumed cost ratio), **not measured on hardware**. Raspberry Pi power measurements are the next step and will replace the model. See [What is not shown yet](#what-is-not-shown-yet).
+
+---
+
+## Contents
+1. [Headline results](#headline-results)
+2. [System overview](#system-overview)
+3. [Results in detail](#results-in-detail)
+4. [What is not shown yet](#what-is-not-shown-yet)
+5. [Repository layout](#repository-layout)
+6. [How to reproduce](#how-to-reproduce)
+7. [Raspberry Pi plan](#raspberry-pi-plan)
+8. [Earlier prototypes](#earlier-prototypes)
+9. [Licences and data](#licences-and-data)
+
+---
+
+## Headline results
+
+| Question | Result | Evidence |
+|---|---|---|
+| Is the BP implementation correct? | Yes | Finite-difference check over all 21,504 weights (max error ≈ 4×10⁻⁹) and match with PyTorch autograd |
+| Can PC learn a real task? | Yes | Person present/absent on COCO val2017 + YOLOv8n features: **BP 92.7 %, PC 90.2 %** test accuracy (chance 50 %, one seed) |
+| Does the cloud path behave the same as local? | Yes | Identical learning curves locally and on Azure (max Δ validation loss < 10⁻⁵) |
+| Can the cloud sit in the per-frame loop? | **No** | Median round trip 8.9 ms local, **78.6 ms Azure**, above the 33 ms frame period at 30 fps |
+| Does adapting under damage help? | Yes, a little | Person task: 0.778 → ≈ 0.81 accuracy during damage, no forgetting (retention ≥ 0.997) |
+| Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
+| Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
+| Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
+
+**Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. Hardware measurements will fix where a Raspberry Pi actually sits on this axis.
+
+---
+
+## System overview
+
+```
+ camera frame ──► YOLOv8n backbone (frozen) ──► 256-d features
+                                                   │
+                          ┌────────────────────────┴───────────────────────┐
+                          ▼                                                ▼
+             EDGE: small head 256-64-2                       CLOUD: BP service (FastAPI)
+             trained locally with PC                         same head, exact gradients
+             (T relaxation steps)                            ~5.3 KB JSON per request
+                          ▲                                                ▲
+                          └──────── controller (free-energy signal) ───────┘
+                                    picks PC or BP per step
+```
+
+---
+
+## Results in detail
+
+### 1. PC vs BP on the person task
+
+2,000 balanced COCO val2017 photos (person clearly visible vs. no person), YOLOv8n features, 256-64-2 head, 400 test photos.
+
+| Learner | Test accuracy |
+|---|---|
+| Majority baseline | 0.500 |
+| BP (numpy) | **0.927** |
+| PC (numpy) | **0.902** |
+
+The mean cosine between the PC update and the true BP gradient was 0.999 during training. One seed, so no error bars yet.
+
+![Learning curves of BP and PC on the person task](docs/figures/learning_person.png)
+
+### 2. Cloud BP service: local vs Azure
+
+Same seed, 20 epochs, 24,000 update steps.
+
+| Quantity | Local server | Azure VM |
+|---|---|---|
+| Best epoch (on validation) | 9 | 9 |
+| Validation loss / accuracy at best epoch | 0.0807 / 0.9375 | same |
+| Test loss / accuracy at best epoch | 0.0951 / 0.910 | same |
+| RTT median (ms) | 8.9 | **78.6** |
+| RTT 95th percentile (ms) | 19.1 | 89.3 |
+| Server compute per step (ms) | 1.85 | 1.10 |
+| Data sent, 24,000 steps | 127 MB | 127 MB |
+
+The machine does not change what is learned, only the delay. The Azure VM is CPU-only. JSON payloads are about five times larger than raw float32; a binary format would cut traffic.
+
+![Local vs Azure comparison](docs/figures/compare_local_vs_azure.png)
+
+*The energy panel in this figure is empty on purpose: no energy was measured.*
+
+### 3. Free-energy damage detector (pilot)
+
+| Signal | AUROC | Comment |
+|---|---|---|
+| Single-frame free energy | 0.46 | below chance |
+| 15-frame window, all 12 conditions | 0.796 | target 0.90 not met |
+| 15-frame window, severity ≥ 3 | 0.878 | target 0.90 not met |
+| Simple camera statistics | 0.998 | the synthetic damage is easy to detect by other means |
+
+### 4. Closed-loop test on MNIST (feasibility of the formulation)
+
+One shared 784-H-10 network, pretrained with BP, then deployed on a stream with drift episodes. Five strategies: frozen, always-PC, always-BP, hybrid (free-energy trigger), oracle. Energy counted as MACs and transmitted bytes; ρ = cost of one byte relative to one MAC.
+
+Accuracy during drift (mean over seeds), BP steps used by the hybrid (of 800):
+
+| Setting (seeds) | Frozen | PC | BP | Hybrid | Oracle | Hybrid BP steps |
+|---|---|---|---|---|---|---|
+| T = 20, lr 0.01 (5) — *fixed in advance* | 0.509 | 0.638 | 0.644 | 0.644 | 0.643 | 348 |
+| T = 2, lr 0.01 (3) | 0.513 | 0.582 | 0.645 | 0.642 | 0.640 | 367 |
+| T = 5, lr 0.01 (3) | 0.513 | 0.604 | 0.645 | 0.643 | 0.642 | 359 |
+| T = 20, lr 0.03 (3) | 0.513 | 0.705 | 0.706 | 0.703 | 0.704 | 334 |
+| T = 5, lr 0.03 (3) | 0.513 | 0.667 | 0.706 | 0.699 | 0.700 | 344 |
+
+Edge energy for the whole stream, T = 5, lr 0.01 (mJ; e_mac = 1 nJ used only for scale):
+
+| Strategy | ρ = 20 | ρ = 100 | ρ = 300 |
+|---|---|---|---|
+| Always-PC | 4,148 | 4,148 | 4,148 |
+| Always-BP | 2,881 | 6,602 | 15,903 |
+| Hybrid | 3,591 | 5,308 | 9,602 |
+
+- With a short inference budget (T = 2 or 5) PC lags BP by 4–6 points; the hybrid recovers BP-level accuracy with about **45 % of the BP steps**.
+- The trigger fired within 0–1 steps of each episode onset; the hybrid tracked the oracle.
+- Break-even ρ* ≈ 56 (T = 20) and ≈ 45 (T = 2, 5). At ρ = 100 the hybrid uses ≈ 20 % less energy than always-BP at the same accuracy, but more than always-PC.
+- This test uses revealed labels (test-then-train), so its trigger is not label-free.
+
+Details and code: [`experiments/mnist_closed_loop/`](experiments/mnist_closed_loop/README.md)
+
+### 5. Closed-loop test on the person task
+
+8 damage scenarios (noise, blur, darkness, fog at two severities), 5 seeds. Accuracy during damage:
+
+| Setting | Frozen | PC | BP | Hybrid (label-free) | Hybrid (labelled) | Oracle |
+|---|---|---|---|---|---|---|
+| T = 20, lr 0.01 — *fixed in advance* | 0.778 | 0.810 | 0.810 | 0.810 | 0.811 | 0.810 |
+| T = 5, lr 0.01 | 0.778 | 0.804 | 0.810 | 0.807 | 0.810 | 0.810 |
+| T = 5, lr 0.03 | 0.778 | 0.812 | 0.813 | 0.812 | 0.810 | 0.812 |
+
+- Adapting raises accuracy under damage by ≈ 3 points on average (up to 7 for strong blur); retention on clean photos stays ≥ 0.997.
+- PC and BP are indistinguishable (paired difference 0.000 ± 0.002 over 40 runs at T = 20). In one case (blur, severity 5, lr 0.03) PC beat BP, 0.651 vs 0.624.
+- Break-even ρ ≈ 13–16. The labelled hybrid is never cheaper than the better fixed learner. The label-free detector itself costs ≈ 399 M MACs (five times always-PC), so that hybrid beats always-BP only above ρ ≈ 140 and never beats always-PC.
+- With the detector on one photo per step, it switches to BP at single unusual photos, also outside damage episodes.
+
+![Person-task closed-loop test](docs/figures/cl_person.png)
+
+![Person-task closed loop, one-photo detector](docs/figures/cl_person_det1.png)
+
+---
+
+## What is not shown yet
+
+- **No hardware energy measurement.** Every energy number is a model. The cost ratio ρ must be measured on the Raspberry Pi.
+- **No reliable label-free trigger** on the person task (AUROC 0.56).
+- **Synthetic damage only.** No real degraded video yet.
+- **Cloud compute energy and cloud delay** are not part of the energy model.
+- **Some settings were run after seeing the first results.** All are reported, the pre-fixed one is marked.
+- The PC vs BP comparison in section 1 is one seed.
+
+---
+
+## Repository layout
+
+```
+config/           controller and energy configuration (energy constants are placeholders)
+server/           cloud BP service (FastAPI) used locally and on Azure
+src/learning/     numpy PC and BP learners, gradient checks (pc_vs_bp.py)
+scripts/          feature extraction, training, cloud runs, benchmarks, release check
+experiments/
+  mnist_closed_loop/   MNIST closed-loop feasibility experiment
+logs/             result JSON files (figures are copied to docs/figures/)
+docs/
+  figures/        figures shown in this README
+  RASPBERRY_PI.md step-by-step Pi test and power-measurement plan
+```
+
+---
+
+## How to reproduce
+
+Requirements: Python 3.10+.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+| Step | Command | Expected |
+|---|---|---|
+| Gradient checks | `python src/learning/pc_vs_bp.py` | `all checks passed` |
+| Person-task learning | `python scripts/learning_person.py` | BP ≈ 0.93, PC ≈ 0.90 test accuracy |
+| Cloud service (local) | `uvicorn server.azure_server:app --port 8000` | `/health` returns ok |
+| Cloud learning run | `python scripts/run_cloud_learning.py --url http://<SERVER_ADDRESS>:8000` | curves as in section 2 |
+| MNIST closed loop | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 5` | table in section 4 |
+
+Feature extraction from COCO needs `ultralytics` and the COCO val2017 images (not included, see below).
+Replace `<SERVER_ADDRESS>` with your own server. No server address is published in this repository.
+
+---
+
+## Raspberry Pi plan
+
+Full plan: [`docs/RASPBERRY_PI.md`](docs/RASPBERRY_PI.md). In short:
+
+1. Run the gradient checks on the Pi (ARM).
+2. `scripts/bench_edge.py`: milliseconds per PC and BP update, and network delay to the cloud.
+3. USB power meter: idle and load watts → joules per PC step, per frame, per transmitted byte.
+4. Compute the measured ρ and place the Pi on the break-even curves above.
+5. Replace the placeholder constants in `config/` and update this README.
+
+---
+
+## Earlier prototypes
+
+Two earlier simulations (an MNIST benchmark and a YOLO demonstration) reported savings of 48.5 %, 47.8 % and 33 %. Those figures follow from **assumed** energy constants and scripted values. They are **not results** and are not used in the thesis. The experiments above replace them.
+
+---
+
+## Licences and data
+
+- **Code in this repository:** see `LICENSE`.
+- **YOLOv8 (Ultralytics)** is AGPL-3.0. It is used as an installed dependency; no weights are included.
+- **COCO** annotations are CC BY 4.0; images keep their original Flickr licences. No COCO images are included; only derived feature files and labels may be.
+- **MNIST** data is not included; download it separately.
+
+## Citation
+
+If you use this work, please cite the thesis (details to be added after submission).
+
+*Author: Abdoulie A Jallow, University of L'Aquila (UnivAQ), Master's thesis 2025–2026.*
