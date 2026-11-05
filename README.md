@@ -126,6 +126,8 @@ Edge energy for the whole stream, T = 5, lr 0.01 (mJ; e_mac = 1 nJ used only for
 - Break-even ρ* ≈ 56 (T = 20) and ≈ 45 (T = 2, 5). At ρ = 100 the hybrid uses ≈ 20 % less energy than always-BP at the same accuracy, but more than always-PC.
 - This test uses revealed labels (test-then-train), so its trigger is not label-free.
 
+   ![MNIST closed-loop test](docs/figures/cl_mnist.png)
+
 Details and code: [`experiments/mnist_closed_loop/`](experiments/mnist_closed_loop/README.md)
 
 ### 5. Closed-loop test on the person task
