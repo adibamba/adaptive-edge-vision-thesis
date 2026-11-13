@@ -11,7 +11,8 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 1. [Headline results](#headline-results)
 2. [System overview](#system-overview)
 3. [Results in detail](#results-in-detail)
-4. [What is not shown yet](#what-is-not-shown-yet)
+4. [Whole-system energy](#whole-system-energy-camera--internet--cloud)
+5. [What is not shown yet](#what-is-not-shown-yet)
 5. [Repository layout](#repository-layout)
 6. [How to reproduce](#how-to-reproduce)
 7. [Raspberry Pi plan](#raspberry-pi-plan)
@@ -31,6 +32,7 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 | Does adapting under damage help? | Yes, a little | Person task: 0.778 → ≈ 0.81 accuracy during damage, no forgetting (retention ≥ 0.997) |
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
 | Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
+| What does a cloud step cost the whole system? | **≈ 70–5,800 mJ vs 0.17 mJ for a local PC step** | Modelled: camera radio + waiting + internet + cloud CPU, with measured round-trip and server time and published energy values ([details](docs/ENERGY_MODEL.md)) |
 | Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
 
 **Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. Hardware measurements will fix where a Raspberry Pi actually sits on this axis.
@@ -151,12 +153,33 @@ Details and code: [`experiments/mnist_closed_loop/`](experiments/mnist_closed_lo
 
 ---
 
+## Whole-system energy (camera + internet + cloud)
+
+Every formula and symbol, the meaning of ρ* ≈ 16 and ρ = 100, and the full camera + internet + cloud model are in
+**[docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md)**. In short, per learning step of 8 photos (person task, T = 20):
+
+| Connection | camera only (mJ) | whole system (mJ) |
+|---|---|---|
+| local PC, any connection | 0.17 | 0.17 |
+| cloud BP, Ethernet, binary (best case for the cloud) | 0 | 70 |
+| cloud BP, Wi-Fi bulk rate, binary | 20 | 89 |
+| cloud BP, Wi-Fi small transfers, JSON (as implemented) | 5,333 | 5,763 |
+
+The round trip to Azure takes ≈ 92 ms, more than two video frames. Values for Wi-Fi, the internet and the cloud CPU
+are published estimates, not measurements on this hardware.
+
+![Energy per learning step](docs/figures/energy_per_step.png)
+
+![Where the energy of a cloud step goes](docs/figures/energy_breakdown_bp.png)
+
+---
+
 ## What is not shown yet
 
 - **No hardware energy measurement.** Every energy number is a model. The cost ratio ρ must be measured on the Raspberry Pi.
 - **No reliable label-free trigger** on the person task (AUROC 0.56).
 - **Synthetic damage only.** No real degraded video yet.
-- **Cloud compute energy and cloud delay** are not part of the energy model.
+- **Cloud, internet and waiting energy** are modelled with published values (see [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md)), not measured.
 - **Some settings were run after seeing the first results.** All are reported, the pre-fixed one is marked.
 - The PC vs BP comparison in section 1 is one seed.
 
@@ -175,6 +198,7 @@ logs/             result JSON files (figures are copied to docs/figures/)
 docs/
   figures/        figures shown in this README
   RASPBERRY_PI.md step-by-step Pi test and power-measurement plan
+  ENERGY_MODEL.md all formulas, symbols and the whole-system energy model
 ```
 
 ---
@@ -195,6 +219,8 @@ pip install -r requirements.txt
 | Person-task learning | `python scripts/learning_person.py` | BP ≈ 0.93, PC ≈ 0.90 test accuracy |
 | Cloud service (local) | `uvicorn server.azure_server:app --port 8000` | `/health` returns ok |
 | Cloud learning run | `python scripts/run_cloud_learning.py --url http://<SERVER_ADDRESS>:8000` | curves as in section 2 |
+| Whole-system energy | `python scripts/system_energy_model.py` | tables and figures in docs/ENERGY_MODEL.md |
+| Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |
 | MNIST closed loop | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 5` | table in section 4 |
 
 Feature extraction from COCO needs `ultralytics` and the COCO val2017 images (not included, see below).

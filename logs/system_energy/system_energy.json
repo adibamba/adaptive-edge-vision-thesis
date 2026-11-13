@@ -1,0 +1,328 @@
+{
+ "T": 20,
+ "params": {
+  "e_mac_J": {
+   "value": 1e-09,
+   "low": 3.7e-10,
+   "high": 3.7e-09,
+   "source": "ASSUMPTION. Raspberry Pi 4: 6.4 W under full CPU load vs 2.7 W idle (pidramble.com) = 3.7 W extra; at an assumed 1-10 GMAC/s this is 0.37-3.7 nJ per MAC. Replace with Pi measurement."
+  },
+  "wifi_small_e_byte_J": {
+   "value": 4.8e-05,
+   "source": "Huang et al., MobiSys 2012: Wi-Fi 6 uJ/bit for 10 KB transfers (smartphone), incl. per-transfer overhead."
+  },
+  "wifi_bulk_e_byte_J": {
+   "value": 8e-07,
+   "source": "Huang et al., MobiSys 2012: Wi-Fi 0.1 uJ/bit for 10 MB bulk transfers (smartphone)."
+  },
+  "wifi_P_wait_W": {
+   "value": 0.12,
+   "source": "Huang et al., MobiSys 2012: average Wi-Fi tail power 120 mW (radio kept active after a transfer)."
+  },
+  "eth_e_byte_J": {
+   "value": 0.0,
+   "source": "BEST CASE FOR THE CLOUD: marginal energy per byte on Ethernet set to 0 (no published Pi value; measure)."
+  },
+  "eth_P_wait_W": {
+   "value": 0.0,
+   "source": "BEST CASE FOR THE CLOUD: no extra edge power while waiting on Ethernet (measure)."
+  },
+  "e_net_J_per_byte": {
+   "value": 3.6e-06,
+   "high": 0.000216,
+   "source": "Cloud Carbon Footprint methodology: 0.001 kWh/GB (value); Aslan et al. 2018, J. Ind. Ecol. 22(4): 0.06 kWh/GB for 2015, halving every ~2 years (high). These are AVERAGE attributions, not marginal."
+  },
+  "t_server_per_photo_s": {
+   "value": 0.0011,
+   "source": "MEASURED: median server compute time per request on the Azure VM (logs/cloud_azure.json)."
+  },
+  "rtt_s": {
+   "value": 0.0786,
+   "local": 0.0089,
+   "source": "MEASURED: median round-trip time laptop->Azure 78.6 ms, laptop->local server 8.9 ms (24,000 requests)."
+  },
+  "vcpu_P_min_W": {
+   "value": 0.78,
+   "source": "Cloud Carbon Footprint: Azure average minimum watts per vCPU."
+  },
+  "vcpu_P_max_W": {
+   "value": 3.76,
+   "source": "Cloud Carbon Footprint: Azure average maximum watts per vCPU."
+  },
+  "n_vcpu": {
+   "value": 1,
+   "source": "Azure Standard_DS1_v2: 1 vCPU, 3.5 GiB memory (Microsoft Learn, DSv2-series)."
+  },
+  "mem_GB": {
+   "value": 3.75795,
+   "source": "3.5 GiB = 3.76 GB."
+  },
+  "mem_W_per_GB": {
+   "value": 0.392,
+   "source": "Cloud Carbon Footprint: 0.000392 kWh per GB-hour = 0.392 W per GB."
+  },
+  "PUE": {
+   "value": 1.185,
+   "source": "Cloud Carbon Footprint: Azure PUE 1.185 (data-centre overhead: cooling, power)."
+  },
+  "bandwidth_bps": {
+   "value": 20000000.0,
+   "source": "ASSUMPTION: 20 Mbit/s each way. Measure your own with a speed test from the Pi."
+  },
+  "frame_period_s": {
+   "value": 0.03333333333333333,
+   "source": "30 frames per second camera."
+  }
+ },
+ "per_step": {
+  "Ethernet, binary (best case for cloud)": {
+   "bytes": 10708.8,
+   "t_round_s": 0.09168352,
+   "radio_J": 0.0,
+   "wait_J": 0.0,
+   "network_J": 0.03855168,
+   "cloud_J": 0.03107544,
+   "edge_J": 0.0,
+   "system_J": 0.06962712,
+   "effective_rho_edge": 0.0
+  },
+  "Wi-Fi bulk rate, binary": {
+   "bytes": 10708.8,
+   "t_round_s": 0.09168352,
+   "radio_J": 0.00856704,
+   "wait_J": 0.0110020224,
+   "network_J": 0.03855168,
+   "cloud_J": 0.03107544,
+   "edge_J": 0.0195690624,
+   "system_J": 0.08919618239999999,
+   "effective_rho_edge": 1827.381443298969
+  },
+  "Wi-Fi small transfers, binary": {
+   "bytes": 10708.8,
+   "t_round_s": 0.09168352,
+   "radio_J": 0.5140224,
+   "wait_J": 0.0110020224,
+   "network_J": 0.03855168,
+   "cloud_J": 0.03107544,
+   "edge_J": 0.5250244224,
+   "system_J": 0.5946515424,
+   "effective_rho_edge": 49027.381443298975
+  },
+  "Wi-Fi small transfers, JSON (as built)": {
+   "bytes": 110782.849122807,
+   "t_round_s": 0.13171313964912282,
+   "radio_J": 5.317576757894736,
+   "wait_J": 0.01580557675789474,
+   "network_J": 0.3988182568421052,
+   "cloud_J": 0.03107544,
+   "edge_J": 5.333382334652631,
+   "system_J": 5.763276031494737,
+   "effective_rho_edge": 48142.671694066776
+  }
+ },
+ "pc_step_J": 0.00017305600000000002,
+ "cloud_fixed_W": 2.6699429340000003,
+ "rho_star": 15.848931924611144,
+ "stream_totals": {
+  "Ethernet, binary (best case for cloud)": {
+   "frozen": {
+    "acc_drift": 0.7784375000000001,
+    "macs": 33024000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.033024000000000005,
+    "system_J": 0.033024000000000005
+   },
+   "pc": {
+    "acc_drift": 0.80971875,
+    "macs": 76288000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.07628800000000001,
+    "system_J": 0.07628800000000001
+   },
+   "bp": {
+    "acc_drift": 0.80975,
+    "macs": 33024000.0,
+    "bytes": 2710224.0,
+    "bp_steps": 250.0,
+    "edge_J": 0.033024000000000005,
+    "system_J": 17.5586904
+   },
+   "hybrid": {
+    "acc_drift": 0.8101875,
+    "macs": 399079168.0,
+    "bytes": 390037.2,
+    "bp_steps": 28.25,
+    "edge_J": 0.39907916800000004,
+    "system_J": 2.681094268
+   },
+   "hybrid_lab": {
+    "acc_drift": 0.81096875,
+    "macs": 65753216.0,
+    "bytes": 756749.4,
+    "bp_steps": 60.875,
+    "edge_J": 0.065753216,
+    "system_J": 4.681768465999999
+   },
+   "oracle": {
+    "acc_drift": 0.81021875,
+    "macs": 58982400.0,
+    "bytes": 1202976.0,
+    "bp_steps": 100.0,
+    "edge_J": 0.058982400000000004,
+    "system_J": 7.49724
+   }
+  },
+  "Wi-Fi bulk rate, binary": {
+   "frozen": {
+    "acc_drift": 0.7784375000000001,
+    "macs": 33024000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.033024000000000005,
+    "system_J": 0.033024000000000005
+   },
+   "pc": {
+    "acc_drift": 0.80971875,
+    "macs": 76288000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.07628800000000001,
+    "system_J": 0.07628800000000001
+   },
+   "bp": {
+    "acc_drift": 0.80975,
+    "macs": 33024000.0,
+    "bytes": 2710224.0,
+    "bp_steps": 250.0,
+    "edge_J": 4.9517088000000005,
+    "system_J": 22.4773752
+   },
+   "hybrid": {
+    "acc_drift": 0.8101875,
+    "macs": 399079168.0,
+    "bytes": 390037.2,
+    "bp_steps": 28.25,
+    "edge_J": 1.0219160608,
+    "system_J": 3.3039311608000004
+   },
+   "hybrid_lab": {
+    "acc_drift": 0.81096875,
+    "macs": 65753216.0,
+    "bytes": 756749.4,
+    "bp_steps": 60.875,
+    "edge_J": 1.3409008496,
+    "system_J": 5.9569160996
+   },
+   "oracle": {
+    "acc_drift": 0.81021875,
+    "macs": 58982400.0,
+    "bytes": 1202976.0,
+    "bp_steps": 100.0,
+    "edge_J": 2.12156544,
+    "system_J": 9.559823040000001
+   }
+  },
+  "Wi-Fi small transfers, binary": {
+   "frozen": {
+    "acc_drift": 0.7784375000000001,
+    "macs": 33024000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.033024000000000005,
+    "system_J": 0.033024000000000005
+   },
+   "pc": {
+    "acc_drift": 0.80971875,
+    "macs": 76288000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.07628800000000001,
+    "system_J": 0.07628800000000001
+   },
+   "bp": {
+    "acc_drift": 0.80975,
+    "macs": 33024000.0,
+    "bytes": 2710224.0,
+    "bp_steps": 250.0,
+    "edge_J": 132.87428160000002,
+    "system_J": 150.399948
+   },
+   "hybrid": {
+    "acc_drift": 0.8101875,
+    "macs": 399079168.0,
+    "bytes": 390037.2,
+    "bp_steps": 28.25,
+    "edge_J": 19.4316719008,
+    "system_J": 21.7136870008
+   },
+   "hybrid_lab": {
+    "acc_drift": 0.81096875,
+    "macs": 65753216.0,
+    "bytes": 756749.4,
+    "bp_steps": 60.875,
+    "edge_J": 37.0594725296,
+    "system_J": 41.6754877796
+   },
+   "oracle": {
+    "acc_drift": 0.81021875,
+    "macs": 58982400.0,
+    "bytes": 1202976.0,
+    "bp_steps": 100.0,
+    "edge_J": 58.90203264,
+    "system_J": 66.34029024
+   }
+  },
+  "Wi-Fi small transfers, JSON (as built)": {
+   "frozen": {
+    "acc_drift": 0.7784375000000001,
+    "macs": 33024000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.033024000000000005,
+    "system_J": 0.033024000000000005
+   },
+   "pc": {
+    "acc_drift": 0.80971875,
+    "macs": 76288000.0,
+    "bytes": 0.0,
+    "bp_steps": 0.0,
+    "edge_J": 0.07628800000000001,
+    "system_J": 0.07628800000000001
+   },
+   "bp": {
+    "acc_drift": 0.80975,
+    "macs": 33024000.0,
+    "bytes": 28037346.526315786,
+    "bp_steps": 250.0,
+    "edge_J": 1349.7770514526314,
+    "system_J": 1458.4803589473681
+   },
+   "hybrid": {
+    "acc_drift": 0.8101875,
+    "macs": 399079168.0,
+    "bytes": 4034946.2385964915,
+    "bp_steps": 28.25,
+    "edge_J": 194.5230061640421,
+    "system_J": 209.92669380298946
+   },
+   "hybrid_lab": {
+    "acc_drift": 0.81096875,
+    "macs": 65753216.0,
+    "bytes": 7828594.670175438,
+    "bp_steps": 60.875,
+    "edge_J": 376.80046186955786,
+    "system_J": 406.87512009218943
+   },
+   "oracle": {
+    "acc_drift": 0.81021875,
+    "macs": 58982400.0,
+    "bytes": 12444821.894736841,
+    "bp_steps": 100.0,
+    "edge_J": 598.9909910231579,
+    "system_J": 646.8998938442105
+   }
+  }
+ }
+}

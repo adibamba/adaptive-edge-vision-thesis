@@ -1,0 +1,330 @@
+# Mathematical model and whole-system energy
+
+This document defines every formula used in the experiments, says what each symbol means, and extends the energy
+model from "calculations + bytes on the camera" to the **whole system: camera + internet + cloud**.
+Each part has a short *In plain words* note. The text is written so it can go into the thesis chapter
+"Method" (sections 1–4) and "Results / Energy" (sections 5–7).
+
+> **Status.** Counts (calculations, bytes, number of cloud steps) are produced by the experiments. Round-trip time
+> and cloud compute time are **measured** on the Azure VM. Energy prices per calculation, per byte and per watt are
+> **published values or assumptions** until the Raspberry Pi measurements replace them. Every value and its source is
+> listed in `scripts/system_energy_model.py` (`PARAMS`).
+
+---
+
+## 1. The small network ("head")
+
+The YOLOv8n backbone turns each camera photo into a list of 256 numbers (features). A small network then decides
+"person" or "no person":
+
+$$h = \tanh(W_1 x), \qquad y = W_2 h$$
+
+| Symbol | Size | Meaning | In plain words |
+|---|---|---|---|
+| $x$ | 256 | feature vector of one photo | the photo, summarised as 256 numbers |
+| $W_1$ | 64 × 256 | first-layer weights | what the network has learned (part 1) |
+| $h$ | 64 | hidden activity | intermediate "impressions" |
+| $\tanh$ | – | squashing function, output between −1 and 1 | keeps numbers in a safe range |
+| $W_2$ | 2 × 64 | second-layer weights | what the network has learned (part 2) |
+| $y$ | 2 | output scores (no person, person) | the larger one is the answer |
+| $t$ | 2 | target, one-hot (e.g. $[0,1]$ = person) | the correct answer |
+| $D, H, K$ | 256, 64, 2 | input, hidden, output sizes | |
+| $N_\text{params}$ | $DH + HK = 16{,}512$ | number of weights | size of the "brain" |
+
+Error being minimised (the same for both learning rules):
+
+$$L = \tfrac12 \lVert t - y \rVert^2$$
+
+*In plain words:* how far the answer is from the correct one, squared so that big mistakes count more.
+
+For MNIST the same structure is used with $D = 784$ (28 × 28 pixels) and $K = 10$ digits.
+
+---
+
+## 2. The two ways to learn
+
+### 2.1 Backpropagation (BP), run in the cloud
+
+$$\delta_2 = y - t, \qquad \delta_1 = (W_2^\top \delta_2) \odot (1 - h^2)$$
+$$W_2 \leftarrow W_2 - \alpha\, \delta_2 h^\top, \qquad W_1 \leftarrow W_1 - \alpha\, \delta_1 x^\top$$
+
+| Symbol | Meaning | In plain words |
+|---|---|---|
+| $\delta_2$ | output error | how wrong the answer was |
+| $\delta_1$ | error sent back to the hidden layer | blame passed backwards to each hidden unit |
+| $\odot$ | element-by-element product | |
+| $1-h^2$ | slope of $\tanh$ | how sensitive each hidden unit is |
+| $\alpha$ | learning rate (`lr`, 0.01 or 0.03) | step size of each correction |
+
+Updates are averaged over the $B = 8$ photos of one learning step. BP is exact but needs the error to travel
+**backwards** through the network, which is why it is run on the cloud server in this design.
+
+### 2.2 Predictive Coding (PC), run on the camera
+
+PC first lets the hidden activity $x_1$ "settle" for $T$ small steps, then changes the weights using only **local**
+errors (each layer only needs what is next to it):
+
+$$\mu_1 = W_1 x, \quad x_1 \leftarrow \mu_1 \text{ (start)}$$
+$$\text{repeat } T \text{ times:}\quad f = \tanh(x_1),\; e_2 = t - W_2 f,\; e_1 = x_1 - \mu_1,\;
+x_1 \leftarrow x_1 + \eta\big(-e_1 + (1-f^2)\odot (W_2^\top e_2)\big)$$
+$$W_2 \leftarrow W_2 + \alpha\, e_2 f^\top, \qquad W_1 \leftarrow W_1 + \alpha\, e_1 x^\top$$
+
+| Symbol | Meaning | In plain words |
+|---|---|---|
+| $\mu_1$ | prediction of the hidden layer from the input | what the hidden layer "expects" |
+| $x_1$ | hidden activity being adjusted | the hidden layer's current "belief" |
+| $e_1$ | hidden prediction error | belief minus expectation |
+| $e_2$ | output prediction error (output clamped to the target) | correct answer minus prediction |
+| $T$ | number of relaxation steps (2, 5 or 20) | how long the network "thinks" before learning |
+| $\eta$ | relaxation step size (0.1) | how fast the belief moves |
+
+Free energy of the network (what the relaxation reduces):
+
+$$F = \tfrac12 \lVert e_1 \rVert^2 + \tfrac12 \lVert e_2 \rVert^2$$
+
+*In plain words:* PC is like a student who thinks about the problem for $T$ moments and then corrects only what is
+"near" each mistake. It does not need a global backward pass, so it suits small devices. With enough thinking steps
+its update almost equals BP's: on the person task the cosine between the PC update and the BP gradient was 0.999.
+
+---
+
+## 3. The controller (when to switch)
+
+### 3.1 The surprise signal
+Each step the controller computes a "surprise" value $s_t$ and averages it over the last $w = 5$ steps:
+
+$$\bar s_t = \frac1w \sum_{i=0}^{w-1} s_{t-i}$$
+
+* **Labelled signal** (MNIST, and `hybrid_lab` on the person task): $s_t = \tfrac12\lVert t-y\rVert^2$, averaged over the
+  batch. It needs the correct answers, which a real camera does not have immediately.
+* **Label-free signal** (`hybrid` on the person task): a small generative PC layer (256 → 64) tries to rebuild the
+  features $x$ from a hidden code $z$:
+  $$z \leftarrow z + \eta_z\big(W_g^\top (x - W_g z) - \lambda z\big)\ (5 \text{ steps}), \qquad s_t = \tfrac12 \lVert x - W_g z\rVert^2$$
+  $W_g$ = the layer's weights, fitted on clean training photos; $\eta_z = 0.3$; $\lambda = 0.02$ (keeps $z$ small).
+  If the photo looks unlike the clean training photos, it is rebuilt badly and $s_t$ rises.
+
+### 3.2 The switching rule (hysteresis)
+During the first `cal` calm steps (30 on the person task, 50 on MNIST) the controller measures the normal level of the
+signal: mean $m$ and standard deviation $\sigma$. Then:
+
+$$\text{PC} \rightarrow \text{BP if } \bar s_t > m + k_\uparrow \sigma, \qquad
+\text{BP} \rightarrow \text{PC if } \bar s_t < m + k_\downarrow \sigma \text{ and at least } n_\text{hold} \text{ steps in BP}$$
+
+with $k_\uparrow = 3$, $k_\downarrow = 1$, $n_\text{hold} = 10$.
+
+*In plain words:* switch to the cloud when surprise is clearly above normal, and only come back when it is near
+normal again and has stayed in cloud mode for a while. The two different thresholds stop the controller from
+flipping back and forth (like a thermostat).
+
+---
+
+## 4. What the experiments count
+
+Per photo:
+
+| Quantity | Formula | Person task | Meaning |
+|---|---|---|---|
+| inference calculations | $DH + HK$ | 16,512 MAC | answering "person?" (all strategies) |
+| extra PC calculations | $4TH + DH + HK$ | 21,632 MAC at $T=20$ | settling + local weight update |
+| detector calculations | $2 \cdot 5 \cdot D \cdot 64$ | 163,840 MAC per photo examined | label-free signal (`hybrid` only) |
+| bytes sent per photo (BP) | $2D + 1$ | 513 B | 256 features in 16-bit + 1-byte label |
+
+Per BP learning step ($B = 8$ photos):
+
+| Quantity | Formula | Person task |
+|---|---|---|
+| bytes up | $B(2D+1)$ | 4,104 B |
+| bytes down (average) | $2N_\text{params} / 5$ | 6,605 B (weights returned every 5 BP steps) |
+| bytes at each switch | $2N_\text{params}$ | 33,024 B (weights uploaded or synced) |
+
+A **MAC** (multiply-accumulate) is one "multiply two numbers and add the result" operation, the basic unit of work
+of a neural network. The YOLO backbone is the same for every strategy, so it is left out of the comparison.
+
+---
+
+## 5. Camera-only energy and the cost ratio ρ
+
+$$E_\text{edge} = N_\text{mac}\, e_\text{mac} + N_\text{byte}\, e_\text{byte}$$
+
+| Symbol | Unit | Meaning |
+|---|---|---|
+| $N_\text{mac}$ | – | calculations on the camera (counted) |
+| $e_\text{mac}$ | J | energy of one calculation (to be measured; 1 nJ is used only for scale) |
+| $N_\text{byte}$ | – | bytes sent + received by the camera (counted) |
+| $e_\text{byte}$ | J | energy to send or receive one byte (to be measured) |
+
+$$\rho = \frac{e_\text{byte}}{e_\text{mac}}$$
+
+**ρ is the price of moving one byte, measured in calculations.** $\rho = 100$ means: sending one byte costs the camera as
+much energy as doing 100 calculations.
+
+### 5.1 The break-even point ρ* (why "16")
+One PC step costs $B(4TH + DH + HK) = 173{,}056$ MAC. One BP step costs the camera $10{,}709$ bytes. Both cost the same when
+
+$$173{,}056\; e_\text{mac} = 10{,}709\; e_\text{byte} \;\Rightarrow\; \rho^* = \frac{173{,}056}{10{,}709} \approx 16$$
+
+* $\rho < 16$: moving data is cheap → **cloud BP is cheaper for the camera**.
+* $\rho > 16$: moving data is expensive → **local PC is cheaper for the camera**.
+
+With $T = 5$ the PC step is cheaper (142,336 MAC), so $\rho^* \approx 13$. On MNIST (bigger photos and network) $\rho^* \approx 45$–$56$.
+
+### 5.2 Why "100"
+$\rho = 100$ is **not a measurement**. It is an example of a link where sending is expensive, well above the break-even.
+There a cloud step costs the camera $10{,}709 \times 100 \approx 1.07$ million MAC-equivalents, about **6 times** a PC step.
+
+### 5.3 Where real links sit
+Using published Wi-Fi values (section 6) with $e_\text{mac} = 1$ nJ, the effective ρ of the camera (including the
+radio staying on while waiting) is about **1,800** at bulk transfer rates and **49,000** for small transfers like ours.
+Both are far above 16.
+
+![Energy vs rho](figures/energy_vs_rho_person.png)
+
+**How to read this figure.** *x-axis:* ρ, the price of one byte in calculations (log scale: each grid line is ×10).
+*y-axis:* camera energy for the whole 250-step stream (2,000 photos), in millijoules, log scale, assuming one
+calculation costs 1 nJ. *Lines:* one per strategy. The flat lines (frozen, always-PC) do not send data, so ρ does not
+affect them. Always-BP grows with ρ because it sends the most. The dashed line is the break-even ρ* ≈ 16, where
+always-PC and always-BP cross. The orange vertical lines show where published Wi-Fi values place a real camera.
+
+---
+
+## 6. Whole-system energy (camera + internet + cloud)
+
+For each cloud (BP) learning step:
+
+$$E_\text{BP step} = \underbrace{N_\text{byte} e_\text{byte}}_{\text{camera radio}}
++ \underbrace{P_\text{wait}\, t_\text{round}}_{\text{camera waiting}}
++ \underbrace{N_\text{byte} e_\text{net}}_{\text{internet}}
++ \underbrace{(P_\text{max} - P_\text{min})\, n_\text{vCPU}\, t_\text{server}\, \text{PUE}}_{\text{cloud CPU}}$$
+
+$$t_\text{round} = \text{RTT} + \frac{8 N_\text{byte}}{\text{bandwidth}} + t_\text{server}$$
+
+and for each local (PC) learning step:
+
+$$E_\text{PC step} = N_\text{mac,PC}\; e_\text{mac}$$
+
+| Symbol | Value used | Source | In plain words |
+|---|---|---|---|
+| $e_\text{mac}$ | 1 nJ (0.37–3.7) | assumption from Raspberry Pi 4 power: 6.4 W full load vs 2.7 W idle [1], at 1–10 GMAC/s | price of one calculation |
+| $e_\text{byte}$ Wi-Fi, small transfers | 48 µJ/B (6 µJ/bit) | Huang et al. 2012 [2], 10 KB transfers | price of one byte over Wi-Fi when messages are small |
+| $e_\text{byte}$ Wi-Fi, bulk | 0.8 µJ/B (0.1 µJ/bit) | Huang et al. 2012 [2], 10 MB transfers | same, for big files |
+| $e_\text{byte}$ Ethernet | 0 | best case for the cloud; to be measured | cable assumed free |
+| $P_\text{wait}$ Wi-Fi | 0.12 W | Huang et al. 2012 [2], Wi-Fi "tail" power | radio stays awake after sending |
+| $P_\text{wait}$ Ethernet | 0 | best case; to be measured | |
+| RTT | 78.6 ms (Azure), 8.9 ms (local) | **measured**, 24,000 requests | time for a message to go and come back |
+| bandwidth | 20 Mbit/s each way | assumption; measure with a speed test | internet speed |
+| $t_\text{server}$ | $8 \times 1.10$ ms | **measured** per request on the Azure VM | cloud computing time per step |
+| $e_\text{net}$ | 3.6 µJ/B (0.001 kWh/GB); high 216 µJ/B (0.06 kWh/GB) | Cloud Carbon Footprint [3]; Aslan et al. 2018 [4] | routers and cables in between |
+| $P_\text{min}, P_\text{max}$ | 0.78 W, 3.76 W per vCPU | Cloud Carbon Footprint, Azure averages [3] | cloud CPU power idle / busy |
+| $n_\text{vCPU}$ | 1 | Standard_DS1_v2: 1 vCPU, 3.5 GiB [5] | size of your VM |
+| memory power | 0.392 W/GB × 3.76 GB | Cloud Carbon Footprint [3] | always on, counted in the fixed cost |
+| PUE | 1.185 | Cloud Carbon Footprint, Azure [3] | data-centre overhead (cooling, power supply) |
+
+**Incremental vs fixed energy.** The camera and the VM are switched on anyway. The model counts only the energy
+*caused by learning* (busy minus idle). The VM's always-on part is reported separately:
+
+$$P_\text{VM,fixed} = (P_\text{min} n_\text{vCPU} + 0.392 \cdot 3.76)\,\text{PUE} = 2.67 \text{ W} \;=\; 231 \text{ kJ per day}$$
+
+### 6.1 Results per learning step (person task, T = 20)
+
+| Connection | bytes | $t_\text{round}$ | camera radio | camera waiting | internet | cloud CPU | **camera total** | **system total** |
+|---|---|---|---|---|---|---|---|---|
+| Ethernet, binary (best case for cloud) | 10,709 | 92 ms | 0 | 0 | 38.6 | 31.1 | **0** | **69.6** |
+| Wi-Fi bulk rate, binary | 10,709 | 92 ms | 8.6 | 11.0 | 38.6 | 31.1 | **19.6** | **89.2** |
+| Wi-Fi small transfers, binary | 10,709 | 92 ms | 514 | 11.0 | 38.6 | 31.1 | **525** | **595** |
+| Wi-Fi small transfers, JSON (as built) | 110,783 | 132 ms | 5,318 | 15.8 | 399 | 31.1 | **5,333** | **5,763** |
+| **Local PC step (any connection)** | 0 | 0 | – | – | – | – | **0.17** | **0.17** |
+
+All energies in mJ. With the high internet estimate (0.06 kWh/GB) the internet part alone is 2,313 mJ per binary step.
+
+![Energy per step](figures/energy_per_step.png)
+
+**How to read this figure.** *x-axis:* four ways the camera can be connected. *y-axis:* energy of one learning step of
+8 photos, in millijoules, **log scale** (each grid line is ×10). Blue = local PC, with an error bar for the uncertain
+price of a calculation. Light orange = what the cloud step costs the camera. Dark orange = what it costs the whole
+system.
+
+![Where the energy goes](figures/energy_breakdown_bp.png)
+
+**How to read this figure.** Each bar is one cloud learning step, split into its parts. Bar length is the share of the
+total in percent; the total in millijoules is written at the right.
+
+### 6.2 Internet speed
+
+![Energy vs bandwidth](figures/energy_vs_bandwidth.png)
+
+**How to read this figure.** *Left:* time until the cloud's answer is back (ms, log scale) against internet speed (Mbit/s,
+log scale). The black line is one video frame at 30 fps (33 ms). *Right:* whole-system energy per learning step (mJ,
+log scale) against internet speed; blue is local PC, which does not depend on the internet.
+
+* Below about 10 Mbit/s the transfer time dominates. Above it, the distance to the server (RTT) dominates: with
+  Azure the round trip never drops below about 88 ms, more than two video frames. A nearby server gets under 33 ms
+  only above about 5 Mbit/s (binary) or 50 Mbit/s (JSON).
+* Above about 1 Mbit/s, faster internet barely changes the energy, because most of the cost is per byte and per
+  CPU-second, not per second of waiting. Below it, waiting starts to matter (at 0.1 Mbit/s the Wi-Fi bulk step doubles).
+
+### 6.3 Whole stream (250 steps, mean of 8 damage scenarios × 5 seeds), whole-system energy in joules
+
+| Strategy | accuracy during damage | cloud steps | Ethernet, binary | Wi-Fi bulk, binary | Wi-Fi small, binary | Wi-Fi small, JSON |
+|---|---|---|---|---|---|---|
+| frozen | 0.778 | 0 | 0.033 | 0.033 | 0.033 | 0.033 |
+| always PC | 0.810 | 0 | **0.076** | **0.076** | **0.076** | **0.076** |
+| always BP | 0.810 | 250 | 17.6 | 22.5 | 150 | 1,458 |
+| hybrid (label-free) | 0.810 | 28 | 2.68 | 3.30 | 21.7 | 210 |
+| hybrid (labelled) | 0.811 | 61 | 4.68 | 5.96 | 41.7 | 407 |
+| oracle | 0.810 | 100 | 7.50 | 9.56 | 66.3 | 647 |
+
+---
+
+## 7. What this means
+
+1. **Break-even.** For the camera alone, local PC is cheaper whenever sending one byte costs more than about 16
+   calculations (ρ > 16). Published Wi-Fi values put a real camera at ρ ≈ 1,800–49,000, far above.
+2. **Whole system.** Even in the best case for the cloud (Ethernet, free for the camera), one cloud step costs the
+   internet and the data centre about 70 mJ, against 0.17 mJ for a local PC step: about **400 times** more.
+   A PC step would have to cost more than ~70 mJ to lose. At 3.7 W extra power that is a PC step lasting more than
+   **19 ms** on the Pi. This is the threshold the Pi measurement must check.
+3. **Time.** A cloud round trip to Azure takes ~92 ms, longer than two video frames. Cloud learning cannot run in the
+   per-frame loop, whatever the internet speed.
+4. **Data format.** The implemented server receives JSON text, about 10× larger than binary. Switching to binary
+   divides the camera's radio energy by about 10.
+5. **Fixed cost.** The VM draws about 2.67 W even when idle (231 kJ per day). All the learning in one full always-BP
+   stream costs 17.6 J over Ethernet. Unless the VM is shared by many cameras or switched off between uses, its idle
+   power is the largest energy cost of the cloud route.
+6. **Consequence for the thesis.** On this task PC is as accurate as BP and, under every published value, much cheaper.
+   A switch to the cloud is justified **by accuracy, not energy**: when local PC loses accuracy (short thinking time T,
+   or a much harder task), the hybrid gives BP-level accuracy using the cloud only part of the time (≈ 45 % of the
+   steps on MNIST with T = 2 or 5).
+
+### Limitations of this model
+* The Wi-Fi values come from smartphones measured in 2012 [2], not from a Raspberry Pi.
+* The internet values are **average** energy per GB [3, 4]; the true extra energy of a few more bytes on a network that is
+  on anyway is smaller. Both are shown.
+* The server time (1.10 ms per photo) is mostly Python and web overhead, not arithmetic. A batched binary server would be faster.
+* $e_\text{mac}$ is assumed. Python overhead on the Pi may make a real PC step cost more than its MAC count suggests.
+  The Pi measurement (time × extra power) settles this.
+
+---
+
+## 8. What the Raspberry Pi measurements will replace
+
+| Value | How to measure | Replaces |
+|---|---|---|
+| idle power $P_\text{idle}$ | USB power meter, Pi on, camera running, no learning | baseline |
+| PC step energy | $(P_\text{load} - P_\text{idle}) \times t_\text{PC step}$ from `bench_edge.py` | $e_\text{mac}$ assumption |
+| Wi-Fi / Ethernet energy per byte | power while sending a known amount of data, minus idle | Huang et al. values |
+| waiting power $P_\text{wait}$ | power while waiting for the server's answer, minus idle | 0.12 W / 0 |
+| bandwidth | speed test from the Pi (e.g. `speedtest-cli`) | 20 Mbit/s assumption |
+| RTT Pi → Azure | `bench_edge.py --url ...` | laptop RTT |
+
+Then re-run `python scripts/system_energy_model.py` with the new values in `PARAMS`.
+
+---
+
+## References
+1. Pi Dramble, "Power consumption benchmarks" (Raspberry Pi 4 B: 2.7 W idle, 6.4 W with `stress --cpu 4`). https://pidramble.com/node/27
+2. J. Huang, F. Qian, A. Gerber, Z. M. Mao, S. Sen, O. Spatscheck. "A close examination of performance and power characteristics of 4G LTE networks." *MobiSys 2012*. (Wi-Fi: 6 µJ/bit for 10 KB, 0.1 µJ/bit for 10 MB; Wi-Fi tail 120 mW.)
+3. Cloud Carbon Footprint, "Methodology" (Azure min/max watts per vCPU 0.78/3.76 W; PUE 1.185; networking 0.001 kWh/GB; memory 0.000392 kWh/GB-h). https://www.cloudcarbonfootprint.org/docs/methodology/
+4. J. Aslan, K. Mayers, J. G. Koomey, C. France. "Electricity intensity of Internet data transmission: untangling the estimates." *Journal of Industrial Ecology* 22(4):785–798, 2018. doi:10.1111/jiec.12630 (0.06 kWh/GB for 2015, halving about every 2 years.)
+5. Microsoft Learn, "DSv2-series" (Standard_DS1_v2: 1 vCPU, 3.5 GiB). https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv2-series
+
+Check each reference against the original before citing it in the thesis.

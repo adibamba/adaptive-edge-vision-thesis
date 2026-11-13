@@ -1,0 +1,25 @@
+Person task, T = 20. One learning step = 8 photos.
+  PC step: 173,056 extra MACs -> 0.173 mJ at e_mac = 1 nJ
+  BP step (binary): 4,104 B up + 6,605 B down (average) = 10,709 B;  rho* = 16.2
+  cloud CPU per BP step (incremental, x PUE): 31.1 mJ;  VM always-on power: 2.67 W = 231 kJ per day
+
+link                                          bytes   t_round    radio     wait  network    cloud     edge   system   eff.rho   (mJ)
+Ethernet, binary (best case for cloud)       10,709    91.7ms     0.00     0.00   38.552    31.08     0.00    69.63         0
+Wi-Fi bulk rate, binary                      10,709    91.7ms     8.57    11.00   38.552    31.08    19.57    89.20     1,827
+Wi-Fi small transfers, binary                10,709    91.7ms   514.02    11.00   38.552    31.08   525.02   594.65    49,027
+Wi-Fi small transfers, JSON (as built)      110,783   131.7ms  5317.58    15.81  398.818    31.08  5333.38  5763.28    48,143
+PC step (local), any link                         0         0                                        0.173    0.173
+
+  internet share with the HIGH estimate (0.06 kWh/GB): 2313.10 mJ per binary BP step
+
+Whole stream (250 steps), mean over 8 damage scenarios x 5 seeds -- whole-system energy (J) / accuracy during damage
+strategy        acc  BP steps   Ethernet, binary (best cas      Wi-Fi bulk rate, binary   Wi-Fi small transfers, bin   Wi-Fi small transfers, JSO
+frozen        0.778         0                        0.033                        0.033                        0.033                        0.033
+pc            0.810         0                        0.076                        0.076                        0.076                        0.076
+bp            0.810       250                       17.559                       22.477                      150.400                     1458.480
+hybrid        0.810        28                        2.681                        3.304                       21.714                      209.927
+hybrid_lab    0.811        61                        4.682                        5.957                       41.675                      406.875
+oracle        0.810       100                        7.497                        9.560                       66.340                      646.900
+
+break-even rho* (from the stream totals): 15.8
+figures written to docs/figures

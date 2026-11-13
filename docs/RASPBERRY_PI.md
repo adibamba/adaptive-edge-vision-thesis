@@ -37,6 +37,17 @@ start with the numpy-only tests below.
 3. Do the same during the cloud step (the Pi sends and waits).
 4. Energy per step = (watts under load) x (seconds per step). Subtract idle if you want the extra energy only.
 5. Put the measured values into `config/yolo_controller_config.yaml` (`energy:` section) and mark them "measured on Raspberry Pi <model>, <date>".
+6. **Network and waiting (for the whole-system model, `docs/ENERGY_MODEL.md`):**
+   - Internet speed from the Pi: `pip install speedtest-cli && speedtest-cli --simple` (note upload and download, Mbit/s).
+   - Radio energy per byte: send a known amount of data (e.g. 50 MB with `curl -T bigfile http://<SERVER_ADDRESS>:8000/...`
+     or `iperf3`) and note watts and seconds. Energy per byte = (watts - idle watts) x seconds / bytes.
+     Do it on Wi-Fi and on Ethernet.
+   - Waiting power: watts while the Pi waits for the server's answer (the cloud loop of test 5), minus idle.
+   - Round-trip time Pi -> Azure: from test 3.
+7. Put these values into `PARAMS` in `scripts/system_energy_model.py` (mark each "measured on Pi, <date>")
+   and run `python scripts/system_energy_model.py`.
+8. Key check: the cloud route is cheaper for the whole system only if one local PC step costs more than about 70 mJ,
+   i.e. lasts more than about 19 ms at 3.7 W extra power. Report the measured PC step energy against this threshold.
 
 Record: Pi model, RAM, OS version, cooling, CPU temperature (`bench_edge.py` logs it when available), room temperature.
 
