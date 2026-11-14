@@ -142,6 +142,108 @@ of a neural network. The YOLO backbone is the same for every strategy, so it is 
 
 ---
 
+## 4b. Computational complexity
+
+This section answers: *how much work does each learning rule do, how does it grow, and what does the whole system
+cost?* All counts are in multiply-accumulates (MACs), the unit of the energy formula in section 5.
+
+### 4b.1 General results (any fully connected network)
+
+Notation: layers of sizes $n_0, n_1, \dots, n_L$; $W = \sum_l n_l\,n_{l-1}$ weights; $T$ relaxation steps; $B$ examples per
+mini-batch; $N$ examples; $E$ epochs.
+
+| | Backpropagation (BP) | Predictive coding (PC) |
+|---|---|---|
+| Time per example | $\Theta(W)$: about $3W$ MACs (1 forward, 2 backward: propagate the error, form the gradient) | $O(T\cdot W)$: each relaxation step recomputes predictions and feeds errors back, $\approx 2W$ per step, plus one weight update $O(W)$ |
+| Whole training run | $O(E\cdot N\cdot W)$ | $O(E\cdot N\cdot T\cdot W)$ |
+| Activation memory | $O(B\sum_l n_l)$: all activations stored for the backward pass | $O(B\sum_l n_l)$: activities and errors, updated in place |
+| Parameter memory | $O(W)$ weights $+ O(W)$ gradients | $O(W)$ weights |
+| Sequential depth | $O(L)$: the backward pass goes layer by layer | $O(T)$: all layers update in parallel within a step |
+| Locality | No: needs the transposed forward weights and a separate backward phase | Yes: each update uses only quantities next to that layer |
+
+**Why BP is efficient.** Differentiating each of the $W$ weights separately (finite differences) costs one forward pass
+per weight, $O(W^2)$ per example. BP reuses the intermediate error terms through the chain rule (reverse-mode automatic
+differentiation), so the whole gradient costs a small constant times one forward pass (Baur–Strassen; Griewank).
+
+**Why PC costs more in general.** PC reaches (approximately) the same gradient by letting the hidden activities settle
+for $T$ steps. Under conditions such as small output error, the PC weight update approximates the BP gradient
+(Whittington & Bogacz 2017; Song et al. 2020; Millidge et al. 2022). It pays for this locality with a factor of about
+$T$ in work. $T$ typically has to be at least the depth $L$, so the error can travel from the output to the first layer.
+
+### 4b.2 This thesis' network: exact counts
+
+The learned head is small: $D = 256 \to H = 64 \to K = 2$, so $W = DH + HK = 16{,}512$, of which $W_1 = DH = 16{,}384$
+(first layer) and $W_2 = HK = 128$ (second layer). The counts below come from running the **actual update code** with a
+counting matrix product (`scripts/complexity.py`); every count equals its formula exactly.
+
+| Operation, per photo | Formula | MACs |
+|---|---|---|
+| Inference (forward pass), every strategy | $W$ | 16,512 |
+| BP: full step (forward + backward), run in the cloud | $2W + W_2$ | 33,152 |
+| BP: backward pass only (beyond inference) | $W + W_2$ | 16,640 |
+| PC: update on the camera, $T$ steps (beyond inference) | $W + W_2(2T+1)$ | 16,896 ($T$=1) · 17,920 ($T$=5) · **21,760 ($T$=20)** · 42,240 ($T$=100) |
+| Label-free detector (generative PC layer, 5 steps), per photo examined | $5 \cdot 2 \cdot D \cdot 64$ | 163,840 |
+| Controller (moving average of 5 values, two comparisons) | $O(w)$ | ≈ 10 |
+
+**Why PC is only $W + W_2(2T+1)$ here, not $T\cdot W$.** The input $x$ is clamped, so the first layer's prediction
+$\mu_1 = W_1 x$ is computed once (and is the same product as the inference pass). During relaxation only the hidden
+activity changes, so each step only involves the small second layer: $2W_2 = 256$ MACs. The relaxation therefore adds
+just $256\,T$ MACs, about 1.5 % of $W$ per step. In a deeper network where every hidden layer relaxes, the general
+$O(T\cdot W)$ applies (figure, middle panel).
+
+![Computational complexity](figures/complexity.png)
+
+**How to read this figure.** *Left:* MACs per photo against the number of relaxation steps $T$ for this head; blue is a PC
+update, orange the BP backward pass, dashed grey inference. *Middle:* the same for a general deep network (6 layers of
+256 × 256, every layer relaxing), in millions of MACs: PC grows as $T\cdot W$, BP stays at $\approx 3W$. *Right:* measured
+time of one update (batch of 8) on the development machine, in milliseconds, to show the shape; it is not a Raspberry Pi
+measurement.
+
+### 4b.3 What this means for the comparison
+
+* **PC on the camera vs BP on the camera (RQ2, on-device part).** Counted arithmetic favours BP: the PC update is
+  1.00–2.54 times the BP backward pass for $T$ = 0–100 (1.31 times at $T$ = 20). In wall-clock time the gap is larger,
+  because each relaxation step is a separate small operation: at $T$ = 20 a PC update took 0.26 ms against 0.05 ms for a
+  full BP step on the development machine (about 5×). So **if BP can run on the camera, PC is not cheaper there**. Its
+  advantages are locality (no weight transport, no separate backward phase, no stored computational graph), which
+  matters for neuromorphic and analog hardware rather than for a CPU.
+* **PC on the camera vs BP in the cloud (RQ2, what this thesis models).** Here the comparison is calculations against
+  communication, and PC wins by orders of magnitude (section 6). Even at the measured 0.26 ms per update and 3.7 W extra
+  power, a PC step costs about 1 mJ, far below the ≈ 70 mJ of a cloud step.
+* **Implementation note.** The energy model counts the PC step as $W + 2W_2T$ (21,632 MACs at $T$ = 20), assuming $\mu_1$
+  is reused from the inference pass. The exact count with reuse is 21,760 (one extra 128-MAC product), so $\rho^*$
+  becomes 16.3 instead of 16.2. The current code recomputes $\mu_1$ (38,144 MACs at $T$ = 20); without reuse, $\rho^*$
+  would be about 28.5. Either way real links (ρ ≈ 1,800–49,000) are far above the break-even, so the conclusions do not
+  change. Reusing $\mu_1$ is a one-line optimisation.
+
+### 4b.4 Whole system: complexity per learning step ($B$ photos)
+
+| Part | Where | Computation | Communication | Time |
+|---|---|---|---|---|
+| Backbone (YOLOv8n) | camera | ≈ 8.7 GFLOPs per 640×640 image (Ultralytics); identical for all strategies, so it cancels | – | per frame |
+| Inference head | camera | $B\cdot W$ | – | negligible |
+| Controller | camera | $O(w)$; label-free detector $+\,B_\text{det}\cdot 163{,}840$ | – | negligible |
+| PC update | camera | $B\,(W + W_2(2T+1))$ — in general $O(B\cdot T\cdot W)$ | 0 | $O(T)$ steps |
+| BP update | cloud | $B\,(2W + W_2)$, i.e. $O(B\cdot W)$ | up: $B(2D+1)$ bytes $= O(B\cdot D)$; down: $2W$ bytes per sync, $O(W/s)$ | $\text{RTT} + 8N_\text{byte}/\text{bandwidth} + B\,t_\text{server}$ |
+| Batching $k$ steps per message | both | unchanged per photo | weights back once per message: $O(kBD + W)$ per message | $\text{RTT}$ paid once per $k$ steps; adaptation delayed by $O(kB/\text{fps})$ |
+| Whole stream of $S$ steps | both | PC: $O(S\cdot B\cdot(W + T\,W_2))$; BP: $O(S\cdot B\cdot W)$ | BP: $O(S\cdot B\cdot D + S\cdot W/s)$ bytes | BP: $O(S\cdot\text{RTT})$ unbatched |
+
+**In words.** On the camera, the cost of learning grows with the number of weights (and, for PC, with the thinking
+steps T). For the cloud, the camera's cost grows with the *size of what is sent* (features per photo, weights per sync)
+and with the *number of round trips*; the computation moves to the server, but the communication and the waiting take
+its place. This is why the energy model (sections 5–6) prices calculations and bytes separately.
+
+### 4b.5 References for this section
+* A. Griewank, A. Walther. *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*, 2nd ed., SIAM, 2008 (cost of reverse mode; Baur–Strassen theorem).
+* J. C. R. Whittington, R. Bogacz. "An approximation of the error backpropagation algorithm in a predictive coding network with local Hebbian synaptic plasticity." *Neural Computation* 29(5), 2017.
+* Y. Song, T. Lukasiewicz, Z. Xu, R. Bogacz. "Can the brain do backpropagation? Exact implementation of backpropagation in predictive coding networks." *NeurIPS*, 2020.
+* B. Millidge, A. Tschantz, C. L. Buckley. "Predictive coding approximates backprop along arbitrary computation graphs." *Neural Computation* 34(6), 2022.
+* Ultralytics YOLOv8 model table (YOLOv8n: 3.2 M parameters, 8.7 GFLOPs at 640).
+
+Check each reference against the original before citing it in the thesis.
+
+---
+
 ## 5. Camera-only energy and the cost ratio ρ
 
 ### 5.0 Why the energy formula has this form (the rationale)

@@ -1,0 +1,130 @@
+{
+ "counts": {
+  "inference": 16512,
+  "bp_full": 33152,
+  "bp_backward": 16640,
+  "pc": [
+   {
+    "T": 0,
+    "pc_extra_reuse": 16640,
+    "pc_as_coded": 33024,
+    "formula": 16640,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.0
+   },
+   {
+    "T": 1,
+    "pc_extra_reuse": 16896,
+    "pc_as_coded": 33280,
+    "formula": 16896,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.0153846153846153
+   },
+   {
+    "T": 2,
+    "pc_extra_reuse": 17152,
+    "pc_as_coded": 33536,
+    "formula": 17152,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.0307692307692307
+   },
+   {
+    "T": 5,
+    "pc_extra_reuse": 17920,
+    "pc_as_coded": 34304,
+    "formula": 17920,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.0769230769230769
+   },
+   {
+    "T": 10,
+    "pc_extra_reuse": 19200,
+    "pc_as_coded": 35584,
+    "formula": 19200,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.1538461538461537
+   },
+   {
+    "T": 20,
+    "pc_extra_reuse": 21760,
+    "pc_as_coded": 38144,
+    "formula": 21760,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.3076923076923077
+   },
+   {
+    "T": 50,
+    "pc_extra_reuse": 29440,
+    "pc_as_coded": 45824,
+    "formula": 29440,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 1.7692307692307692
+   },
+   {
+    "T": 100,
+    "pc_extra_reuse": 42240,
+    "pc_as_coded": 58624,
+    "formula": 42240,
+    "bp_backward": 16640,
+    "ratio_pc_over_bp": 2.5384615384615383
+   }
+  ],
+  "detector_per_photo": 163840
+ },
+ "timing_ms_batch8_this_machine": {
+  "T": [
+   0,
+   1,
+   2,
+   5,
+   10,
+   20,
+   50,
+   100
+  ],
+  "pc": [
+   0.05079456333343539,
+   0.061411016666662974,
+   0.07074499333327822,
+   0.10431421000002199,
+   0.15701866999999461,
+   0.26914285666672794,
+   0.582133600000058,
+   1.1248853966666654
+  ],
+  "bp_full": 0.05126668333332418
+ },
+ "general_deep_network": {
+  "W": 393216,
+  "T": [
+   0,
+   1,
+   2,
+   5,
+   10,
+   20,
+   50,
+   100
+  ],
+  "bp": [
+   1179648,
+   1179648,
+   1179648,
+   1179648,
+   1179648,
+   1179648,
+   1179648,
+   1179648
+  ],
+  "pc": [
+   393216,
+   1179648,
+   1966080,
+   4325376,
+   8257536,
+   16121856,
+   39714816,
+   79036416
+  ]
+ }
+}

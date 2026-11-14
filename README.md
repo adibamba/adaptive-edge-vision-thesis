@@ -87,6 +87,7 @@ whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Energy values are pub
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
 | Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
 | What does a cloud step cost the whole system? | **≈ 70–5,800 mJ vs 0.17 mJ for a local PC step** | Modelled: camera radio + waiting + internet + cloud CPU, with measured round-trip and server time and published energy values ([details](docs/ENERGY_MODEL.md)) |
+| What is the computational complexity? | **BP O(W), PC O(T·W) in general; here PC = W + W₂(2T+1)** | Counted with the real update code: at T = 20 a PC update is 21,760 MACs per photo vs 16,640 for the BP backward pass, so on-device BP is cheaper in arithmetic; PC's win is against *cloud* BP ([details](docs/ENERGY_MODEL.md#4b-computational-complexity)) |
 | Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 300× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
 | Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
 
@@ -274,6 +275,7 @@ pip install -r requirements.txt
 | Person-task learning | `python scripts/learning_person.py` | BP ≈ 0.93, PC ≈ 0.90 test accuracy |
 | Cloud service (local) | `uvicorn server.azure_server:app --port 8000` | `/health` returns ok |
 | Cloud learning run | `python scripts/run_cloud_learning.py --url http://<SERVER_ADDRESS>:8000` | curves as in section 2 |
+| Computational complexity | `python scripts/complexity.py` | exact MAC counts, figure and timing in docs/ENERGY_MODEL.md, section 4b |
 | Frame by frame vs batches | `python scripts/batching_model.py` | table and figure in docs/ENERGY_MODEL.md, section 6.4 |
 | Whole-system energy | `python scripts/system_energy_model.py` | tables and figures in docs/ENERGY_MODEL.md |
 | Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |
