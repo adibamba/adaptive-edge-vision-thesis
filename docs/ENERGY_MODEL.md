@@ -144,6 +144,62 @@ of a neural network. The YOLO backbone is the same for every strategy, so it is 
 
 ## 5. Camera-only energy and the cost ratio ρ
 
+### 5.0 Why the energy formula has this form (the rationale)
+
+**Starting point: energy = power × time.** A device that does some extra work for a while uses
+$E = \int P(t)\,dt$ joules on top of its idle consumption. Measuring that directly needs a power meter, which we will use
+on the Raspberry Pi. Before that, we need a model that (a) can be computed from what the experiment does, (b) is the
+same for every strategy, and (c) separates what we *know exactly* from what we must *measure*.
+
+**Step 1: split the work into the two things a learning step does.** A step either *computes* (PC on the camera) or
+*communicates* (send data to the cloud, receive weights back). So the extra energy of a step is
+
+$$E_\text{step} = \underbrace{E_\text{compute}}_{\text{doing arithmetic}} + \underbrace{E_\text{communicate}}_{\text{moving data}}$$
+
+**Step 2: count each kind of work in its natural unit.**
+* *Computing.* Almost all the arithmetic of a neural network is multiply-accumulates (MACs): "multiply two numbers and
+  add to a running sum". Matrix-vector products, which make up both PC and BP, are nothing but MACs. The number of MACs
+  can be counted *exactly* from the code (section 4), and it does not depend on the machine.
+* *Communicating.* The radio's energy grows with the amount of data it has to send or receive, so the natural unit is
+  the byte. The number of bytes is also counted exactly (section 4).
+
+**Step 3: give each unit a price.** If one MAC costs $e_\text{mac}$ joules and one byte costs $e_\text{byte}$ joules, then
+to first order
+
+$$E = N_\text{mac}\,e_\text{mac} + N_\text{byte}\,e_\text{byte}.$$
+
+This is the standard first-order energy model in edge computing and hardware design: energy is the sum, over every
+kind of operation, of *how many* times it happens times *how much* each one costs. The hardware literature (e.g.
+Horowitz, ISSCC 2014) reports energy per arithmetic operation and per byte moved in exactly this way, and shows that
+moving data usually costs far more than computing on it.
+
+**Step 4: why the ratio ρ, and why it is useful.** We do not yet know $e_\text{mac}$ and $e_\text{byte}$ for our
+hardware. Dividing the formula by $e_\text{mac}$ gives the energy in "calculation-equivalents":
+
+$$\frac{E}{e_\text{mac}} = N_\text{mac} + \rho\,N_\text{byte}, \qquad \rho = \frac{e_\text{byte}}{e_\text{mac}}.$$
+
+The *ranking* of the strategies (which one uses less energy) now depends on **one number only, ρ**, not on two unknown
+prices. That is why the experiments sweep ρ from 1 to 100,000 instead of guessing joules: the result holds for *any*
+hardware, and the Raspberry Pi measurement only has to tell us where on that axis the real camera sits.
+Comparing a PC step with a BP step, the strategies cost the same when
+$\Delta N_\text{mac}\,e_\text{mac} = \Delta N_\text{byte}\,e_\text{byte}$, i.e. at
+
+$$\rho^* = \frac{\Delta N_\text{mac}}{\Delta N_\text{byte}} = \frac{\text{extra calculations of a PC step}}{\text{extra bytes of a BP step}}.$$
+
+**Step 5: what the simple formula leaves out, and how section 6 adds it.**
+* *Idle power* is left out on purpose: the camera is on in every strategy, so it cancels in a comparison.
+* *Time-based costs*: a radio stays on while it waits for the answer, and the cloud CPU draws power while it works.
+  These are power × time terms, added in section 6 as $P_\text{wait}\,t_\text{round}$ and
+  $P_\text{cpu}\,t_\text{server}\,\text{PUE}$.
+* *Costs outside the camera*: the internet's routers ($N_\text{byte}\,e_\text{net}$) and the data centre's cooling (PUE).
+* *Non-linear effects*: small transfers cost more per byte than big ones (a fixed start-up cost per message). This is
+  why sending in batches changes the price per byte (section 6.4).
+
+**Assumptions to state in the thesis.** (1) Energy is linear in the counted work; (2) the price per MAC and per byte is
+constant for a given device and link; (3) the backbone (YOLO) costs the same in every strategy and cancels; (4) only the
+energy *caused by learning* is counted, not the idle baseline.
+
+
 $$E_\text{edge} = N_\text{mac}\, e_\text{mac} + N_\text{byte}\, e_\text{byte}$$
 
 | Symbol | Unit | Meaning |
@@ -273,9 +329,51 @@ log scale) against internet speed; blue is local PC, which does not depend on th
 | hybrid (labelled) | 0.811 | 61 | 4.68 | 5.96 | 41.7 | 407 |
 | oracle | 0.810 | 100 | 7.50 | 9.56 | 66.3 | 647 |
 
+### 6.4 Frame by frame vs in batches
+
+"Frame by frame" here means the camera contacts the cloud after **every** learning step (8 photos). "In batches" means
+it saves up many steps and sends them in **one** message. Model: `scripts/batching_model.py` (same parameters as above,
+Wi-Fi, Azure).
+
+| Photos per message | Camera energy per step | Whole-system energy per step | × local PC | Improved model back after |
+|---|---|---|---|---|
+| 8 (every step) | 831 mJ | 996 mJ | ≈ 5,800× | 0.4 s |
+| 40 | 194 mJ | 263 mJ | ≈ 1,500× | 1.5 s |
+| 200 | 57 mJ | 108 mJ | ≈ 620× | 7 s |
+| 1,000 | 21 mJ | 68 mJ | ≈ 390× | 35 s |
+| 10,000 | 6 mJ | 52 mJ | ≈ 300× | ≈ 6 min |
+| **local PC** | **0.17 mJ** | **0.17 mJ** | 1× | **next frame (33 ms)** |
+
+![Frame by frame vs batches](figures/energy_batching.png)
+
+**How to read this figure.** *Left:* energy of one learning step (mJ, log scale) against how many photos are sent per
+message (log scale). *Right:* time until the improved model is back on the camera (seconds, log scale).
+
+**Why batching saves energy.** Each message has a fixed start-up cost: the radio wakes up, the connection is set up, and
+the camera waits one round trip. Frame by frame pays this for every step; a batch pays it once for many steps, and big
+transfers cost less per byte (Wi-Fi: about 6 µJ/bit for 10 KB, 0.1 µJ/bit for 10 MB). The updated weights also come
+back once per message instead of once per step.
+
+**Why batching is not enough.** What is left after batching is the internet and the cloud computer, which still have to
+handle every photo. Even with 10,000 photos per message the cloud route costs about **300 times** more than learning
+locally. And the help arrives **late**: the camera keeps making the same mistakes while it collects photos and waits.
+
+**Where batching makes sense.** For slow, deep re-training that does not need to be immediate: collect difficult photos
+during the day, send them overnight in one big batch, over a cable. Quick adaptation stays local (PC).
+
 ---
 
 ## 7. What this means
+
+> **Main conclusion.** For a camera that must adapt to changing scenes, **learning locally with Predictive Coding
+> should be the default.** It is as accurate as cloud Backpropagation on the tasks studied, uses about **400 times
+> less energy per learning step** for the whole system (0.17 mJ against at least 70 mJ, published energy values), and
+> needs no round trip. The cloud should be called **only when local learning loses accuracy**, and then preferably
+> **in batches**, which cuts its cost up to 100× for the camera but delays the help by seconds to minutes.
+> In one rule: *choose PC whenever ρ > ρ\* (≈ 16) and its accuracy is acceptable; use BP otherwise.*
+> These numbers are estimates until the Raspberry Pi measurements; the key check is that a local PC step costs less
+> than ≈ 70 mJ (≈ 19 ms at full load).
+
 
 1. **Break-even.** For the camera alone, local PC is cheaper whenever sending one byte costs more than about 16
    calculations (ρ > 16). Published Wi-Fi values put a real camera at ρ ≈ 1,800–49,000, far above.
@@ -326,5 +424,6 @@ Then re-run `python scripts/system_energy_model.py` with the new values in `PARA
 3. Cloud Carbon Footprint, "Methodology" (Azure min/max watts per vCPU 0.78/3.76 W; PUE 1.185; networking 0.001 kWh/GB; memory 0.000392 kWh/GB-h). https://www.cloudcarbonfootprint.org/docs/methodology/
 4. J. Aslan, K. Mayers, J. G. Koomey, C. France. "Electricity intensity of Internet data transmission: untangling the estimates." *Journal of Industrial Ecology* 22(4):785–798, 2018. doi:10.1111/jiec.12630 (0.06 kWh/GB for 2015, halving about every 2 years.)
 5. Microsoft Learn, "DSv2-series" (Standard_DS1_v2: 1 vCPU, 3.5 GiB). https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv2-series
+6. M. Horowitz. "1.1 Computing's energy problem (and what we can do about it)." *IEEE International Solid-State Circuits Conference (ISSCC)*, 2014. (Energy per operation and per memory/data access.)
 
 Check each reference against the original before citing it in the thesis.

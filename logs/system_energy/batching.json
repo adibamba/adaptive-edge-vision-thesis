@@ -1,0 +1,67 @@
+{
+ "params": {
+  "rtt": 0.0786,
+  "t_server": 0.0011,
+  "bandwidth": 20000000.0,
+  "p_wait": 0.12,
+  "e_net": 3.6e-06,
+  "p_max": 3.76,
+  "p_min": 0.78,
+  "pue": 1.185,
+  "e_mac": 1e-09,
+  "fps": 30
+ },
+ "pc_step_mJ": 0.17305600000000002,
+ "rows": [
+  {
+   "steps_per_request": 1,
+   "photos": 8,
+   "bytes": 37128,
+   "round_trip_s": 0.1022512,
+   "wifi_uJ_per_byte": 22.058165609037406,
+   "camera_mJ_per_step": 831.2457167323408,
+   "system_mJ_per_step": 995.9819567323408,
+   "delay_s": 0.36891786666666665
+  },
+  {
+   "steps_per_request": 5,
+   "photos": 40,
+   "bytes": 53544,
+   "round_trip_s": 0.1440176,
+   "wifi_uJ_per_byte": 17.755049613531785,
+   "camera_mJ_per_step": 193.59169770138914,
+   "system_mJ_per_step": 263.2188177013892,
+   "delay_s": 1.4773509333333332
+  },
+  {
+   "steps_per_request": 25,
+   "photos": 200,
+   "bytes": 135624,
+   "round_trip_s": 0.3528496,
+   "wifi_uJ_per_byte": 10.234956956257312,
+   "camera_mJ_per_step": 57.21791016941766,
+   "system_mJ_per_step": 107.82320616941765,
+   "delay_s": 7.019516266666667
+  },
+  {
+   "steps_per_request": 125,
+   "photos": 1000,
+   "bytes": 546024,
+   "round_trip_s": 1.3970096,
+   "wifi_uJ_per_byte": 4.482973443140262,
+   "camera_mJ_per_step": 20.923617946537743,
+   "system_mJ_per_step": 67.72454914653774,
+   "delay_s": 34.73034293333333
+  },
+  {
+   "steps_per_request": 1250,
+   "photos": 10000,
+   "bytes": 5163024,
+   "round_trip_s": 13.1438096,
+   "wifi_uJ_per_byte": 1.1837407695461943,
+   "camera_mJ_per_step": 6.151151323956377,
+   "system_mJ_per_step": 52.09610044395638,
+   "delay_s": 346.4771429333333
+  }
+ ]
+}

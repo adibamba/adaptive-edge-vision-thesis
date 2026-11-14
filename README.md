@@ -8,16 +8,70 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 ---
 
 ## Contents
+0. [The research: topic, goal, gap, questions, feasibility](#the-research)
 1. [Headline results](#headline-results)
 2. [System overview](#system-overview)
 3. [Results in detail](#results-in-detail)
 4. [Whole-system energy](#whole-system-energy-camera--internet--cloud)
 5. [What is not shown yet](#what-is-not-shown-yet)
-5. [Repository layout](#repository-layout)
-6. [How to reproduce](#how-to-reproduce)
-7. [Raspberry Pi plan](#raspberry-pi-plan)
-8. [Earlier prototypes](#earlier-prototypes)
-9. [Licences and data](#licences-and-data)
+6. [Repository layout](#repository-layout)
+7. [How to reproduce](#how-to-reproduce)
+8. [Raspberry Pi plan](#raspberry-pi-plan)
+9. [Earlier prototypes](#earlier-prototypes)
+10. [Licences and data](#licences-and-data)
+
+---
+
+## The research
+
+**Research topic.** Adaptive energy-aware learning selection between Predictive Coding (PC) and Backpropagation (BP)
+for edge vision surveillance.
+
+**Problem.** A deployed detector loses accuracy when the scene shifts (lighting, weather, blur, occlusion). Updating it
+with BP on an edge processor costs energy and heat; streaming frames to the cloud costs bandwidth, radio energy and
+time. An edge camera therefore needs a policy for *when* and *how* to adapt.
+
+**Research goal.** Keep an edge camera accurate under changing scenes while spending as little energy as possible, with
+a controller that decides at run time between (1) not adapting, (2) learning locally with PC, and (3) asking the cloud
+to learn with BP. The thesis does not assume that one learning rule wins; it measures when each one does.
+
+**Research gap.** Published work covers where to run inference (inference offloading), memory-efficient on-device
+training, test-time adaptation (e.g. TENT), and the theory linking PC to BP. Little work, as far as we can find,
+measures the energy cost of PC versus BP updates on a small edge CPU, or uses the network's free energy to *choose* the
+learning rule. *This statement must be confirmed by the related-work review before novelty is claimed.*
+
+**Contributions.**
+- **C1. A measured energy break-even** between PC and BP updates (here: ρ\* ≈ 16 against cloud BP in the cost model;
+  the Raspberry Pi measurement settles the on-device case).
+- **C2. A trigger assessment:** whether free energy detects accuracy loss under scene shift.
+- **C3. A controller and its evaluation:** a hysteresis policy compared with simpler switching rules.
+
+**Research questions, hypotheses and current status.**
+
+| Question | Hypothesis | Status |
+|---|---|---|
+| RQ1. Is normalized free energy a valid signal of model degradation? | AUROC ≥ 0.90 | **Open:** 0.80 in the pilot (windowed), 0.56 label-free on the person task |
+| RQ2. When is a PC update cheaper than a BP update? | A break-even point exists | **Answered in the model** against cloud BP (ρ\* ≈ 16; real Wi-Fi ≈ 1,800–49,000); against on-device BP: **Raspberry Pi measurement pending** |
+| RQ3. Does the controller beat a periodic switcher at equal duty cycle? | Hybrid lies above the periodic switcher's energy-vs-accuracy curve | **Next experiment:** so far compared only with always-PC / always-BP (hybrid matched BP accuracy with ≈ 45 % cloud steps on MNIST) |
+
+**Academic feasibility.**
+
+| Dimension | Status | Evidence |
+|---|---|---|
+| Algorithms and code | Ready | BP verified to ≈ 4×10⁻⁹ (finite differences, PyTorch); PC learns real held-out tasks; cloud BP server; closed-loop experiments |
+| Data | Ready | MNIST; COCO val2017 (public), with a damage generator |
+| Cloud | Ready | Azure Standard_DS1_v2 (1 vCPU) running the BP service |
+| Edge energy measurement | Needs hardware | Raspberry Pi + USB-C power meter (≈ €15–30) |
+| Time | Feasible if scope is held | Six-month master's thesis |
+| Risk | Managed | Every outcome is a result: if PC is more expensive, the measured break-even is itself the contribution |
+
+**Scope.** *In:* one edge device, one cloud server, frozen YOLOv8n backbone with a small learnable head, simulated scene
+changes on COCO. *Out:* training a detector from scratch, custom hardware or chips, multi-camera or drone systems,
+security and privacy of offloading, production deployment.
+
+**Main conclusion so far** (details in [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md#7-what-this-means)): learn locally
+with PC by default; call the cloud only when local accuracy is not enough, preferably in batches. Rule: *choose PC
+whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Energy values are published estimates until the Pi measurements.
 
 ---
 
@@ -33,6 +87,7 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
 | Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
 | What does a cloud step cost the whole system? | **≈ 70–5,800 mJ vs 0.17 mJ for a local PC step** | Modelled: camera radio + waiting + internet + cloud CPU, with measured round-trip and server time and published energy values ([details](docs/ENERGY_MODEL.md)) |
+| Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 300× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
 | Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
 
 **Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. Hardware measurements will fix where a Raspberry Pi actually sits on this axis.
@@ -219,6 +274,7 @@ pip install -r requirements.txt
 | Person-task learning | `python scripts/learning_person.py` | BP ≈ 0.93, PC ≈ 0.90 test accuracy |
 | Cloud service (local) | `uvicorn server.azure_server:app --port 8000` | `/health` returns ok |
 | Cloud learning run | `python scripts/run_cloud_learning.py --url http://<SERVER_ADDRESS>:8000` | curves as in section 2 |
+| Frame by frame vs batches | `python scripts/batching_model.py` | table and figure in docs/ENERGY_MODEL.md, section 6.4 |
 | Whole-system energy | `python scripts/system_energy_model.py` | tables and figures in docs/ENERGY_MODEL.md |
 | Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |
 | MNIST closed loop | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 5` | table in section 4 |
