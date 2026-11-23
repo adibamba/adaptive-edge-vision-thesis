@@ -1,0 +1,508 @@
+{
+ "params": {
+  "beta_a": {
+   "value": 1.5,
+   "source": "ASSUMPTION: local damage probability per camera ~ Beta(1.5, 13.5): mean 10 %, some cameras much worse"
+  },
+  "beta_b": {
+   "value": 13.5,
+   "source": "ASSUMPTION"
+  },
+  "smog_events_per_day": {
+   "value": 1,
+   "source": "ASSUMPTION: one smog/fog episode per day"
+  },
+  "smog_minutes": {
+   "value": 180,
+   "source": "ASSUMPTION: lasting 3 hours"
+  },
+  "smog_reach": {
+   "value": 0.7,
+   "source": "ASSUMPTION: 70 % of cameras degraded during smog"
+  },
+  "steps_per_min": {
+   "value": 60,
+   "source": "ASSUMPTION: one learning step (8 photos) per second while degraded"
+  },
+  "T": {
+   "value": 20,
+   "source": "relaxation steps, as in the experiments"
+  },
+  "e_mac_edge_J": {
+   "value": 1e-09,
+   "source": "ASSUMPTION for an ARM CPU running numpy: 1 nJ/MAC (range 0.1-3.7 nJ); Raspberry Pi 5 idles at 1.8 W (J. Geerling)"
+  },
+  "e_mac_gpu_J": {
+   "value": 1.3e-11,
+   "source": "NVIDIA A100: 312 TFLOP/s FP16 tensor at 400 W -> 2.6 pJ/MAC at peak; ASSUMPTION 20 % utilisation for small online updates -> 13 pJ/MAC"
+  },
+  "gpu_server_idle_W": {
+   "value": 250.0,
+   "source": "ASSUMPTION: one GPU plus its share of the host, idle"
+  },
+  "server_capacity_steps_per_s": {
+   "value": 1000.0,
+   "source": "ASSUMPTION: request handling limits one server to ~1,000 learning steps/s for a tiny head"
+  },
+  "PUE": {
+   "value": 1.185,
+   "source": "Cloud Carbon Footprint, Azure"
+  },
+  "e_byte_cam_J": {
+   "value": 8e-07,
+   "source": "Huang et al. 2012, Wi-Fi bulk rate (0.1 uJ/bit)"
+  },
+  "e_net_J_per_byte": {
+   "value": 3.6e-06,
+   "source": "Cloud Carbon Footprint, 0.001 kWh/GB"
+  },
+  "p_wait_W": {
+   "value": 0.12,
+   "source": "Huang et al. 2012, Wi-Fi tail power"
+  },
+  "rtt_s": {
+   "value": 0.0786,
+   "source": "MEASURED laptop -> Azure median"
+  },
+  "sync_every": {
+   "value": 5,
+   "source": "weights sent back every 5 cloud steps, as in the experiments"
+  },
+  "vcpu_dyn_W": {
+   "value": 2.98,
+   "source": "Cloud Carbon Footprint, Azure: 3.76 - 0.78 W per busy vCPU"
+  },
+  "t_request_per_photo_s": {
+   "value": 0.0011,
+   "source": "MEASURED: server time per photo on the Azure VM (request handling dominates)"
+  }
+ },
+ "scaling_head": [
+  {
+   "N": 1,
+   "kind": "head",
+   "W": 16512,
+   "degraded_fraction": 0.1909722222222222,
+   "peak_cameras": 1,
+   "peak_servers": 1,
+   "mean_servers": 0.1909722222222222,
+   "J_per_cam_day": {
+    "edge_pc": 2.87232,
+    "edge_bp": 2.19648,
+    "cloud_shared": 1454.3804228659199,
+    "cloud_autoscaled": 4889066.635662866,
+    "cloud_peak": 25596941.635662865,
+    "cloud_comm_only": 941.5682495999998,
+    "cloud_gpu_only": 0.06741326592
+   }
+  },
+  {
+   "N": 10,
+   "kind": "head",
+   "W": 16512,
+   "degraded_fraction": 0.14777777777777779,
+   "peak_cameras": 9,
+   "peak_servers": 1,
+   "mean_servers": 0.5638888888888889,
+   "J_per_cam_day": {
+    "edge_pc": 2.22265344,
+    "edge_bp": 1.6996761600000003,
+    "cloud_shared": 1125.4260144940645,
+    "cloud_autoscaled": 1444058.654796574,
+    "cloud_peak": 2560328.654796574,
+    "cloud_comm_only": 728.6026309632,
+    "cloud_gpu_only": 0.05216561086464
+   }
+  },
+  {
+   "N": 100,
+   "kind": "head",
+   "W": 16512,
+   "degraded_fraction": 0.17664583333333334,
+   "peak_cameras": 81,
+   "peak_servers": 1,
+   "mean_servers": 1.0,
+   "J_per_cam_day": {
+    "edge_pc": 2.656843776,
+    "edge_bp": 2.0317040640000004,
+    "cloud_shared": 1345.2754478705601,
+    "cloud_autoscaled": 256830.99586750258,
+    "cloud_peak": 256830.99586750258,
+    "cloud_comm_only": 870.93351145728,
+    "cloud_gpu_only": 0.062356045280256005
+   }
+  },
+  {
+   "N": 1000,
+   "kind": "head",
+   "W": 16512,
+   "degraded_fraction": 0.18024930555555554,
+   "peak_cameras": 767,
+   "peak_servers": 1,
+   "mean_servers": 1.0,
+   "J_per_cam_day": {
+    "edge_pc": 2.7110418432000003,
+    "edge_bp": 2.0731496448000004,
+    "cloud_shared": 1372.718284286019,
+    "cloud_autoscaled": 26484.763676428418,
+    "cloud_peak": 26484.763676428418,
+    "cloud_comm_only": 888.7000483560959,
+    "cloud_gpu_only": 0.0636280723233792
+   }
+  },
+  {
+   "N": 10000,
+   "kind": "head",
+   "W": 16512,
+   "degraded_fraction": 0.17987604166666665,
+   "peak_cameras": 7365,
+   "peak_servers": 8,
+   "mean_servers": 2.4458333333333333,
+   "J_per_cam_day": {
+    "edge_pc": 2.7054277632000003,
+    "edge_bp": 2.0688565248,
+    "cloud_shared": 1369.8756316413267,
+    "cloud_autoscaled": 7147.278206723728,
+    "cloud_peak": 21363.723206723727,
+    "cloud_comm_only": 886.8597104136959,
+    "cloud_gpu_only": 0.0634963100308992
+   }
+  }
+ ],
+ "crossover_N1000": [
+  {
+   "W": 10000,
+   "edge_pc": 51.081211200000006,
+   "edge_bp": 2.4917664,
+   "cloud_shared": 917.4994711893679,
+   "cloud_autoscaled": 26029.54486333177,
+   "cloud_peak": 26029.54486333177,
+   "cloud_comm_only": 433.48728483968,
+   "cloud_gpu_only": 0.057578492088000005
+  },
+  {
+   "W": 13335,
+   "edge_pc": 68.11679513520001,
+   "edge_bp": 3.3227704944000003,
+   "cloud_shared": 918.2887374106234,
+   "cloud_autoscaled": 26030.334129553023,
+   "cloud_peak": 26030.334129553023,
+   "cloud_comm_only": 434.257348633824,
+   "cloud_gpu_only": 0.076780919199348
+  },
+  {
+   "W": 17782,
+   "edge_pc": 90.83260975584001,
+   "edge_bp": 4.43085901248,
+   "cloud_shared": 919.3411712594758,
+   "cloud_autoscaled": 26031.386563401873,
+   "cloud_peak": 26031.386563401873,
+   "cloud_comm_only": 435.28417732724483,
+   "cloud_gpu_only": 0.10238607463088162
+  },
+  {
+   "W": 23713,
+   "edge_pc": 121.12887611856,
+   "edge_bp": 5.90872566432,
+   "cloud_shared": 920.7448108271716,
+   "cloud_autoscaled": 26032.79020296957,
+   "cloud_peak": 26032.79020296957,
+   "cloud_comm_only": 436.6536670912832,
+   "cloud_gpu_only": 0.1365358782882744
+  },
+  {
+   "W": 31622,
+   "edge_pc": 161.52900605664001,
+   "edge_bp": 7.8794637100800005,
+   "cloud_shared": 922.6165669123016,
+   "cloud_autoscaled": 26034.6619590547,
+   "cloud_peak": 26034.6619590547,
+   "cloud_comm_only": 438.47988434702086,
+   "cloud_gpu_only": 0.1820747076806736
+  },
+  {
+   "W": 42169,
+   "edge_pc": 215.40435950928,
+   "edge_bp": 10.507529732160002,
+   "cloud_shared": 925.1126361283675,
+   "cloud_autoscaled": 26037.158028270765,
+   "cloud_peak": 26037.158028270765,
+   "cloud_comm_only": 440.91522552748165,
+   "cloud_gpu_only": 0.24280274328588722
+  },
+  {
+   "W": 56234,
+   "edge_pc": 287.25008306208,
+   "edge_bp": 14.012199173760001,
+   "cloud_shared": 928.4412806267053,
+   "cloud_autoscaled": 26040.486672769108,
+   "cloud_peak": 26040.486672769108,
+   "cloud_comm_only": 444.1628858766976,
+   "cloud_gpu_only": 0.32378689240765923
+  },
+  {
+   "W": 74989,
+   "edge_pc": 383.05289466768005,
+   "edge_bp": 18.685507056960002,
+   "cloud_shared": 932.8798677270482,
+   "cloud_autoscaled": 26044.925259869447,
+   "cloud_peak": 26044.925259869447,
+   "cloud_comm_only": 448.4934845151296,
+   "cloud_gpu_only": 0.43177535431870323
+  },
+  {
+   "W": 100000,
+   "edge_pc": 510.812112,
+   "edge_bp": 24.917664000000002,
+   "cloud_shared": 938.79900939416,
+   "cloud_autoscaled": 26050.84440153656,
+   "cloud_peak": 26050.84440153656,
+   "cloud_comm_only": 454.26861661568,
+   "cloud_gpu_only": 0.57578492088
+  },
+  {
+   "W": 133352,
+   "edge_pc": 681.17816759424,
+   "edge_bp": 33.228203297280004,
+   "cloud_shared": 946.6921449297847,
+   "cloud_autoscaled": 26058.737537072186,
+   "cloud_peak": 26058.737537072186,
+   "cloud_comm_only": 461.9697163644928,
+   "cloud_gpu_only": 0.7678207076918976
+  },
+  {
+   "W": 177827,
+   "edge_pc": 908.36185440624,
+   "edge_bp": 44.31033436128,
+   "cloud_shared": 957.2176667259861,
+   "cloud_autoscaled": 26069.263058868386,
+   "cloud_peak": 26069.263058868386,
+   "cloud_comm_only": 472.2391578171328,
+   "cloud_gpu_only": 1.0239010512532776
+  },
+  {
+   "W": 237137,
+   "edge_pc": 1211.32451803344,
+   "edge_bp": 59.08900087968,
+   "cloud_shared": 971.2540624029442,
+   "cloud_autoscaled": 26083.299454545344,
+   "cloud_peak": 26083.299454545344,
+   "cloud_comm_only": 485.93405545751693,
+   "cloud_gpu_only": 1.3653990878272058
+  },
+  {
+   "W": 316227,
+   "edge_pc": 1615.3258174142402,
+   "edge_bp": 78.79638133728001,
+   "cloud_shared": 989.971623254244,
+   "cloud_autoscaled": 26102.017015396643,
+   "cloud_peak": 26102.017015396643,
+   "cloud_comm_only": 504.19622801489277,
+   "cloud_gpu_only": 1.8207873817511977
+  },
+  {
+   "W": 421696,
+   "edge_pc": 2154.0742438195202,
+   "edge_bp": 105.07679238144001,
+   "cloud_shared": 1014.9320787533686,
+   "cloud_autoscaled": 26126.977470895767,
+   "cloud_peak": 26126.977470895767,
+   "cloud_comm_only": 528.5494089158145,
+   "cloud_gpu_only": 2.428061979954125
+  },
+  {
+   "W": 562341,
+   "edge_pc": 2872.50593874192,
+   "edge_bp": 140.12224091424002,
+   "cloud_shared": 1048.2173404290681,
+   "cloud_autoscaled": 26160.262732571467,
+   "cloud_peak": 26160.262732571467,
+   "cloud_comm_only": 561.0248578895423,
+   "cloud_gpu_only": 3.2378746819258013
+  },
+  {
+   "W": 749894,
+   "edge_pc": 3830.5493791612803,
+   "edge_bp": 186.85606727616,
+   "cloud_shared": 1092.6039214171055,
+   "cloud_autoscaled": 26204.649313559505,
+   "cloud_peak": 26204.649313559505,
+   "cloud_comm_only": 604.3315369849215,
+   "cloud_gpu_only": 4.317776574583867
+  },
+  {
+   "W": 1000000,
+   "edge_pc": 5108.12112,
+   "edge_bp": 249.17664000000002,
+   "cloud_shared": 1151.79439144208,
+   "cloud_autoscaled": 26263.83978358448,
+   "cloud_peak": 26263.83978358448,
+   "cloud_comm_only": 662.0819343756799,
+   "cloud_gpu_only": 5.757849208800001
+  },
+  {
+   "W": 1333521,
+   "edge_pc": 6811.786784063521,
+   "edge_bp": 332.28228214944005,
+   "cloud_shared": 1230.7259834598626,
+   "cloud_autoscaled": 26342.771375602264,
+   "cloud_peak": 26342.771375602264,
+   "cloud_comm_only": 739.0931627674944,
+   "cloud_gpu_only": 7.678212834768186
+  },
+  {
+   "W": 1778279,
+   "edge_pc": 9083.664517152481,
+   "edge_bp": 443.10558620256006,
+   "cloud_shared": 1335.9830947141613,
+   "cloud_autoscaled": 26448.02848685656,
+   "cloud_peak": 26448.02848685656,
+   "cloud_comm_only": 841.7894245233856,
+   "cloud_gpu_only": 10.239062333175657
+  },
+  {
+   "W": 2371373,
+   "edge_pc": 12113.26050469776,
+   "edge_bp": 590.89075632672,
+   "cloud_shared": 1476.3456315145272,
+   "cloud_autoscaled": 26588.391023656928,
+   "cloud_peak": 26588.391023656928,
+   "cloud_comm_only": 978.7370155051073,
+   "cloud_gpu_only": 13.654008151819681
+  },
+  {
+   "W": 3162277,
+   "edge_pc": 16153.293930990241,
+   "edge_bp": 787.9655576092802,
+   "cloud_shared": 1663.5221866736695,
+   "cloud_autoscaled": 26775.56757881607,
+   "cloud_peak": 26775.56757881607,
+   "cloud_comm_only": 1161.3596646936128,
+   "cloud_gpu_only": 18.20791412245644
+  },
+  {
+   "W": 4216965,
+   "edge_pc": 21540.7679788008,
+   "edge_bp": 1050.7691696975999,
+   "cloud_shared": 1913.1262683418436,
+   "cloud_autoscaled": 27025.171660484244,
+   "cloud_peak": 27025.171660484244,
+   "cloud_comm_only": 1404.8910118954561,
+   "cloud_gpu_only": 24.280648588787294
+  },
+  {
+   "W": 5623413,
+   "edge_pc": 28725.074711782563,
+   "edge_bp": 1401.22315667232,
+   "cloud_shared": 2245.9784117757686,
+   "cloud_autoscaled": 27358.023803918168,
+   "cloud_peak": 27358.023803918168,
+   "cloud_comm_only": 1729.645039825363,
+   "cloud_gpu_only": 32.37876409280564
+  },
+  {
+   "W": 7498942,
+   "edge_pc": 38305.504007855045,
+   "edge_bp": 1868.5611711148802,
+   "cloud_shared": 2689.843984994606,
+   "cloud_autoscaled": 27801.889377137006,
+   "cloud_peak": 27801.889377137006,
+   "cloud_comm_only": 2162.711599875469,
+   "cloud_gpu_only": 43.177777261537095
+  },
+  {
+   "W": 10000000,
+   "edge_pc": 51081.211200000005,
+   "edge_bp": 2491.7664000000004,
+   "cloud_shared": 3281.7482119212805,
+   "cloud_autoscaled": 28393.79360406368,
+   "cloud_peak": 28393.79360406368,
+   "cloud_comm_only": 2740.21511197568,
+   "cloud_gpu_only": 57.578492088000004
+  },
+  {
+   "W": 13335214,
+   "edge_pc": 68117.8882731197,
+   "edge_bp": 3322.8238182009604,
+   "cloud_shared": 4071.065078745248,
+   "cloud_autoscaled": 29183.110470887645,
+   "cloud_peak": 29183.110470887645,
+   "cloud_comm_only": 3510.328319508569,
+   "cloud_gpu_only": 76.7821513790787
+  },
+  {
+   "W": 17782794,
+   "edge_pc": 90836.66560400928,
+   "edge_bp": 4431.05685873216,
+   "cloud_shared": 5123.636191288236,
+   "cloud_autoscaled": 30235.681583430636,
+   "cloud_peak": 30235.681583430636,
+   "cloud_comm_only": 4537.290937067482,
+   "cloud_gpu_only": 102.3906463631534
+  },
+  {
+   "W": 23713737,
+   "edge_pc": 121132.64080382546,
+   "edge_bp": 5908.909307503681,
+   "cloud_shared": 6527.262269276499,
+   "cloud_autoscaled": 31639.3076614189,
+   "cloud_peak": 31639.3076614189,
+   "cloud_comm_only": 5906.767539595758,
+   "cloud_gpu_only": 136.5401218231413
+  },
+  {
+   "W": 31622776,
+   "edge_pc": 161532.96995862914,
+   "edge_bp": 7879.65707115264,
+   "cloud_shared": 8399.027584206386,
+   "cloud_autoscaled": 33511.07297634879,
+   "cloud_peak": 33511.07297634879,
+   "cloud_comm_only": 7732.993800577126,
+   "cloud_gpu_only": 182.07917577165964
+  },
+  {
+   "W": 42169650,
+   "edge_pc": 215407.679788008,
+   "edge_bp": 10507.691696976,
+   "cloud_shared": 10895.066980918913,
+   "cloud_autoscaled": 36007.11237306131,
+   "cloud_peak": 36007.11237306131,
+   "cloud_comm_only": 10168.305887173441,
+   "cloud_gpu_only": 242.80648588787295
+  },
+  {
+   "W": 56234132,
+   "edge_pc": 287250.7573340679,
+   "edge_bp": 14012.232065076481,
+   "cloud_shared": 14223.588888581238,
+   "cloud_autoscaled": 39335.634280723636,
+   "cloud_peak": 39335.634280723636,
+   "cloud_comm_only": 13415.846628279885,
+   "cloud_gpu_only": 323.7876524437548
+  },
+  {
+   "W": 74989420,
+   "edge_pc": 383055.0400785504,
+   "edge_bp": 18685.611711148802,
+   "cloud_shared": 18662.244147446538,
+   "cloud_autoscaled": 43774.28953958894,
+   "cloud_peak": 43774.28953958894,
+   "cloud_comm_only": 17746.51176697357,
+   "cloud_gpu_only": 431.7777726153709
+  },
+  {
+   "W": 100000000,
+   "edge_pc": 510812.1120000001,
+   "edge_bp": 24917.664,
+   "cloud_shared": 24581.28641671328,
+   "cloud_autoscaled": 49693.331808855684,
+   "cloud_peak": 49693.331808855684,
+   "cloud_comm_only": 23521.546887975677,
+   "cloud_gpu_only": 575.7849208800001
+  }
+ ],
+ "crossover_W": {
+  "edge_pc_vs_cloud": 177827.94100389228,
+  "edge_bp_vs_cloud": 56234132.51903491
+ }
+}

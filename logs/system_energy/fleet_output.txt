@@ -1,0 +1,11 @@
+THIS THESIS' HEAD (16,512 weights), energy per camera per day (J):
+ cameras  degraded  peak srv   edge PC   edge BP  cld shared  cld own,auto  cld own,peak
+       1     19.1%         1       2.9       2.2      1454.4     4889066.6    25596941.6
+      10     14.8%         1       2.2       1.7      1125.4     1444058.7     2560328.7
+     100     17.7%         1       2.7       2.0      1345.3      256831.0      256831.0
+    1000     18.0%         1       2.7       2.1      1372.7       26484.8       26484.8
+   10000     18.0%         8       2.7       2.1      1369.9        7147.3       21363.7
+
+learned part size where a SHARED cloud (weights back every 10 min) becomes cheaper, 1,000 cameras:
+  vs edge PC : 177,828 weights
+  vs edge BP : 56,234,133 weights

@@ -1,0 +1,16 @@
+Accuracy during damage (mean over 8 scenarios x 5 seeds), measured against TRUE labels
+frozen (no learning): 0.778
+label source          PC    loss        BP    loss
+oracle             0.810  +0.000     0.812  +0.000
+teacher_good       0.803  -0.007     0.805  -0.006
+teacher_medium     0.784  -0.026     0.787  -0.025
+teacher_poor       0.730  -0.080     0.732  -0.080
+wrong_10           0.797  -0.012     0.800  -0.011
+wrong_20           0.773  -0.037     0.777  -0.034
+wrong_30           0.734  -0.076     0.744  -0.068
+wrong_40           0.660  -0.149     0.674  -0.138
+delayed_5          0.809  -0.001     0.812  +0.000
+delayed_25         0.803  -0.007     0.805  -0.007
+sparse_10          0.788  -0.022     0.786  -0.026
+sparse_30          0.798  -0.011     0.798  -0.014
+self               0.773  -0.037     0.772  -0.039

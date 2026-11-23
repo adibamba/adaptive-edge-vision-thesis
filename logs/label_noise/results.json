@@ -1,0 +1,208 @@
+{
+ "modes": [
+  "oracle",
+  "teacher_good",
+  "teacher_medium",
+  "teacher_poor",
+  "wrong_10",
+  "wrong_20",
+  "wrong_30",
+  "wrong_40",
+  "delayed_5",
+  "delayed_25",
+  "sparse_10",
+  "sparse_30",
+  "self"
+ ],
+ "teachers": {
+  "teacher_good": [
+   0.02,
+   0.08
+  ],
+  "teacher_medium": [
+   0.05,
+   0.2
+  ],
+  "teacher_poor": [
+   0.1,
+   0.35
+  ]
+ },
+ "T": 20,
+ "lr": 0.01,
+ "seeds": 5,
+ "kinds": [
+  "noise",
+  "blur",
+  "dark",
+  "fog"
+ ],
+ "sevs": [
+  3,
+  5
+ ],
+ "summary": {
+  "frozen": {
+   "acc_drift": 0.7784375,
+   "sd_drift": 0.15480197784185448,
+   "acc_calm": 0.9365,
+   "n": 40
+  },
+  "pc:oracle": {
+   "acc_drift": 0.80971875,
+   "sd_drift": 0.13419245959046097,
+   "acc_calm": 0.9440000000000002,
+   "n": 40
+  },
+  "pc:teacher_good": {
+   "acc_drift": 0.80315625,
+   "sd_drift": 0.13637551200064293,
+   "acc_calm": 0.9430833333333333,
+   "n": 40
+  },
+  "pc:teacher_medium": {
+   "acc_drift": 0.78396875,
+   "sd_drift": 0.1387023813275659,
+   "acc_calm": 0.9409166666666667,
+   "n": 40
+  },
+  "pc:teacher_poor": {
+   "acc_drift": 0.72975,
+   "sd_drift": 0.1290621822029986,
+   "acc_calm": 0.9278541666666665,
+   "n": 40
+  },
+  "pc:wrong_10": {
+   "acc_drift": 0.7975,
+   "sd_drift": 0.13646113228681636,
+   "acc_calm": 0.9375833333333332,
+   "n": 40
+  },
+  "pc:wrong_20": {
+   "acc_drift": 0.7725312499999999,
+   "sd_drift": 0.135874047691005,
+   "acc_calm": 0.9183541666666667,
+   "n": 40
+  },
+  "pc:wrong_30": {
+   "acc_drift": 0.7341875,
+   "sd_drift": 0.12335180569716034,
+   "acc_calm": 0.8723541666666665,
+   "n": 40
+  },
+  "pc:wrong_40": {
+   "acc_drift": 0.66025,
+   "sd_drift": 0.09260981656930328,
+   "acc_calm": 0.7791458333333334,
+   "n": 40
+  },
+  "pc:delayed_5": {
+   "acc_drift": 0.80896875,
+   "sd_drift": 0.13582269217968512,
+   "acc_calm": 0.9444166666666668,
+   "n": 40
+  },
+  "pc:delayed_25": {
+   "acc_drift": 0.80278125,
+   "sd_drift": 0.1401811014756893,
+   "acc_calm": 0.9436875,
+   "n": 40
+  },
+  "pc:sparse_10": {
+   "acc_drift": 0.787875,
+   "sd_drift": 0.1461747135280244,
+   "acc_calm": 0.9350208333333334,
+   "n": 40
+  },
+  "pc:sparse_30": {
+   "acc_drift": 0.798375,
+   "sd_drift": 0.1411465882513637,
+   "acc_calm": 0.9416458333333333,
+   "n": 40
+  },
+  "pc:self": {
+   "acc_drift": 0.77290625,
+   "sd_drift": 0.1612229598209805,
+   "acc_calm": 0.9351875,
+   "n": 40
+  },
+  "bp:oracle": {
+   "acc_drift": 0.8115937499999999,
+   "sd_drift": 0.13368806612198972,
+   "acc_calm": 0.9445833333333333,
+   "n": 40
+  },
+  "bp:teacher_good": {
+   "acc_drift": 0.8055,
+   "sd_drift": 0.13690176678918356,
+   "acc_calm": 0.9446249999999999,
+   "n": 40
+  },
+  "bp:teacher_medium": {
+   "acc_drift": 0.786625,
+   "sd_drift": 0.14069226169196372,
+   "acc_calm": 0.9425208333333334,
+   "n": 40
+  },
+  "bp:teacher_poor": {
+   "acc_drift": 0.73203125,
+   "sd_drift": 0.13369236126622006,
+   "acc_calm": 0.9335833333333333,
+   "n": 40
+  },
+  "bp:wrong_10": {
+   "acc_drift": 0.8003750000000001,
+   "sd_drift": 0.13811232973561774,
+   "acc_calm": 0.9400833333333333,
+   "n": 40
+  },
+  "bp:wrong_20": {
+   "acc_drift": 0.7772812499999999,
+   "sd_drift": 0.1392030574769732,
+   "acc_calm": 0.9252916666666667,
+   "n": 40
+  },
+  "bp:wrong_30": {
+   "acc_drift": 0.743875,
+   "sd_drift": 0.13023020482975523,
+   "acc_calm": 0.8887916666666665,
+   "n": 40
+  },
+  "bp:wrong_40": {
+   "acc_drift": 0.67371875,
+   "sd_drift": 0.10025065753369151,
+   "acc_calm": 0.7924791666666666,
+   "n": 40
+  },
+  "bp:delayed_5": {
+   "acc_drift": 0.81171875,
+   "sd_drift": 0.13491915620451195,
+   "acc_calm": 0.9462916666666666,
+   "n": 40
+  },
+  "bp:delayed_25": {
+   "acc_drift": 0.8050625,
+   "sd_drift": 0.13971202245601486,
+   "acc_calm": 0.944875,
+   "n": 40
+  },
+  "bp:sparse_10": {
+   "acc_drift": 0.785625,
+   "sd_drift": 0.14880881190305903,
+   "acc_calm": 0.9346041666666668,
+   "n": 40
+  },
+  "bp:sparse_30": {
+   "acc_drift": 0.7975625,
+   "sd_drift": 0.14237657758125105,
+   "acc_calm": 0.9420625000000001,
+   "n": 40
+  },
+  "bp:self": {
+   "acc_drift": 0.7722187500000001,
+   "sd_drift": 0.16251021302040528,
+   "acc_calm": 0.9348749999999999,
+   "n": 40
+  }
+ }
+}

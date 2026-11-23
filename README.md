@@ -87,6 +87,7 @@ whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Energy values are pub
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
 | Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
 | What does a cloud step cost the whole system? | **≈ 70–5,800 mJ vs 0.17 mJ for a local PC step** | Modelled: camera radio + waiting + internet + cloud CPU, with measured round-trip and server time and published energy values ([details](docs/ENERGY_MODEL.md)) |
+| How does it scale to a whole city? | **Edge stays cheapest for this head** | 1,000 cameras with random damage and one smog episode: ≈ 2.7 J per camera per day on the cameras vs ≈ 1.4 kJ for a rented cloud share and ≥ 7 kJ for own GPU servers; the cloud wins only for learned parts above ≈ 180,000 weights ([details](docs/ENERGY_MODEL.md#65-a-whole-city-many-slow-edge-devices-vs-one-central-cloud)) |
 | What is the computational complexity? | **BP O(W), PC O(T·W) in general; here PC = W + W₂(2T+1)** | Counted with the real update code: at T = 20 a PC update is 21,760 MACs per photo vs 16,640 for the BP backward pass, so on-device BP is cheaper in arithmetic; PC's win is against *cloud* BP ([details](docs/ENERGY_MODEL.md#4b-computational-complexity)) |
 | Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 300× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
 | Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
@@ -207,6 +208,31 @@ Details and code: [`experiments/mnist_closed_loop/`](experiments/mnist_closed_lo
 
 ![Person-task closed loop, one-photo detector](docs/figures/cl_person_det1.png)
 
+### 6. Imperfect labels (cloud teacher)
+
+The tests above reveal the true label after each prediction. Agreed with the supervisor: in the real world the labels
+come from a larger teacher model in the cloud. Same closed loop, only the labels change (accuracy during damage,
+measured against the true labels, 8 scenarios × 5 seeds):
+
+| Label source | PC | BP |
+|---|---|---|
+| No learning (frozen) | 0.778 | 0.778 |
+| Perfect labels | 0.810 | 0.812 |
+| Good teacher (2–10 % wrong) | 0.803 | 0.805 |
+| Medium teacher (5–25 % wrong) | 0.784 | 0.787 |
+| 20 % wrong labels | 0.773 | 0.777 |
+| Labels 200 photos late | 0.803 | 0.805 |
+| Only 10 % of photos labelled | 0.788 | 0.786 |
+| Own predictions (no teacher) | 0.773 | 0.772 |
+
+- A good teacher keeps almost all of the gain; above ≈ 20 % wrong labels learning is worse than not learning.
+- Late or sparse labels cost little; learning from its own predictions does not help.
+- PC and BP are affected equally, so the energy comparison is unchanged.
+
+![Imperfect labels](docs/figures/label_noise.png)
+
+Details: [docs/ENERGY_MODEL.md, section 1.2](docs/ENERGY_MODEL.md#12-result-accuracy-lost-with-imperfect-labels), code: [`scripts/label_noise_person.py`](scripts/label_noise_person.py)
+
 ---
 
 ## Whole-system energy (camera + internet + cloud)
@@ -232,6 +258,7 @@ are published estimates, not measurements on this hardware.
 
 ## What is not shown yet
 
+- **Labels are assumed known.** The closed-loop tests reveal the true label after each prediction (an upper bound). Agreed with the supervisor: real-world labels will come from a **larger teacher model in the cloud**, and the accuracy lost with imperfect labels is measured (section 6 above). The teacher is still **simulated** (random label errors); a real large detector's labels are not tested yet.
 - **No hardware energy measurement.** Every energy number is a model. The cost ratio ρ must be measured on the Raspberry Pi.
 - **No reliable label-free trigger** on the person task (AUROC 0.56).
 - **Synthetic damage only.** No real degraded video yet.
@@ -276,6 +303,7 @@ pip install -r requirements.txt
 | Cloud service (local) | `uvicorn server.azure_server:app --port 8000` | `/health` returns ok |
 | Cloud learning run | `python scripts/run_cloud_learning.py --url http://<SERVER_ADDRESS>:8000` | curves as in section 2 |
 | Computational complexity | `python scripts/complexity.py` | exact MAC counts, figure and timing in docs/ENERGY_MODEL.md, section 4b |
+| City-scale fleet model | `python scripts/fleet_model.py` | docs/ENERGY_MODEL.md, section 6.5 |
 | Frame by frame vs batches | `python scripts/batching_model.py` | table and figure in docs/ENERGY_MODEL.md, section 6.4 |
 | Whole-system energy | `python scripts/system_energy_model.py` | tables and figures in docs/ENERGY_MODEL.md |
 | Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |

@@ -14,7 +14,12 @@ Each part has a short *In plain words* note. The text is written so it can go in
 
 ## 1. The small network ("head")
 
-The YOLOv8n backbone turns each camera photo into a list of 256 numbers (features). A small network then decides
+The YOLOv8n backbone turns each camera photo into a list of 256 numbers (features). **How they are derived:** the photo
+is letterboxed to 640 × 640 pixels and passed through the pretrained, frozen YOLOv8n. We read the output of its
+**layer 9, the SPPF block at the end of the backbone**: a feature map of 256 channels on a 20 × 20 grid. Averaging each
+channel over the 400 grid cells (global average pooling) gives one number per channel, so 256 numbers per photo
+(`scripts/extract_real_features.py`). These summarise *what* is in the image, not *where*; that is enough for the
+"person present?" task, but a full detector would keep the grid. A small network then decides
 "person" or "no person":
 
 $$h = \tanh(W_1 x), \qquad y = W_2 h$$
@@ -40,6 +45,74 @@ $$L = \tfrac12 \lVert t - y \rVert^2$$
 For MNIST the same structure is used with $D = 784$ (28 × 28 pixels) and $K = 10$ digits.
 
 ---
+
+### 1.1 Where the correct answers (labels) come from
+
+**In the experiments.** The correct answer $t$ for each photo comes from **COCO's human annotations**. In the closed-loop
+tests, the label of each photo is assumed to be revealed right after the camera's prediction ("test-then-train"). This
+is an **upper bound**: it shows how well PC and BP *can* adapt when the truth is available. The assumption is the same
+for PC and BP, so their comparison is fair, but the absolute accuracy gains are optimistic.
+
+**In a real city street there are no human labels.** Possible sources, from most to least practical:
+
+| Source | How it works | Limits, e.g. in heavy smog |
+|---|---|---|
+| Cloud teacher (pseudo-labels) | A larger detector in the cloud labels uploaded frames; the camera learns from these labels ("cloud as teacher, camera as learner") | The teacher also degrades in smog; keep only high-confidence labels |
+| Before/after tracking | Objects detected clearly before the smog are tracked through it; their labels carry over | Fails for objects that appear during the smog |
+| Other sensors | Thermal/infrared cameras or radar see through smog; overlapping cameras cross-check | Extra hardware |
+| Human in the loop | An operator confirms a few uncertain frames (active learning) | Slow, costly, few labels |
+| Label-free adaptation | Adapt to the new image statistics without labels: the PC layer's free energy (reconstruction), entropy minimisation (TENT), normalisation statistics | Adapts the features, not the decision; can drift |
+
+**When nothing can see through the smog,** the information is simply not in the image. Then the right action is to
+detect it (high free energy), flag low confidence and **not learn**, to avoid learning from wrong labels. This is the
+controller's "frozen" option.
+
+**Decision (agreed with the supervisor, November 2026).** The thesis adopts a **cloud teacher**: a larger detector in
+the cloud labels the frames the camera uploads, and the camera learns from these labels. The cost of this choice is
+measured by repeating the closed loop with **imperfect labels**: teacher labels that are wrong a given fraction of the
+time (more often under heavier damage), labels that arrive late, labels for only some photos, and the model's own
+confident predictions. The accuracy lost against the oracle labels used so far is reported.
+
+### 1.2 Result: accuracy lost with imperfect labels
+
+Same closed loop as the person-task test (same head, stream, 8 damage scenarios × 5 seeds, T = 20, lr 0.01); only the
+source of the labels changes. Accuracy is always measured against the **true** labels. Code:
+[`scripts/label_noise_person.py`](../scripts/label_noise_person.py), numbers: `logs/label_noise/summary.txt`.
+
+| Label source | PC | loss vs perfect | BP | loss vs perfect |
+|---|---|---|---|---|
+| No learning (frozen) | 0.778 | | 0.778 | |
+| Perfect labels (assumed so far) | 0.810 | — | 0.812 | — |
+| Good teacher (wrong 2 % clean → 10 % at severity 5) | 0.803 | −0.007 | 0.805 | −0.006 |
+| Medium teacher (5 % → 25 %) | 0.784 | −0.026 | 0.787 | −0.025 |
+| Poor teacher (10 % → 45 %) | 0.730 | −0.080 | 0.732 | −0.080 |
+| 10 % wrong labels | 0.797 | −0.012 | 0.800 | −0.011 |
+| 20 % wrong labels | 0.773 | −0.037 | 0.777 | −0.034 |
+| 30 % wrong labels | 0.734 | −0.076 | 0.744 | −0.068 |
+| 40 % wrong labels | 0.660 | −0.149 | 0.674 | −0.138 |
+| Labels 5 steps late (40 photos) | 0.809 | −0.001 | 0.812 | 0.000 |
+| Labels 25 steps late (200 photos) | 0.803 | −0.007 | 0.805 | −0.007 |
+| Only 30 % of photos labelled | 0.798 | −0.011 | 0.798 | −0.014 |
+| Only 10 % of photos labelled | 0.788 | −0.022 | 0.786 | −0.026 |
+| No teacher: own confident predictions | 0.773 | −0.037 | 0.772 | −0.039 |
+
+![Accuracy with imperfect labels](figures/label_noise.png)
+
+**What this shows.**
+- **A good teacher keeps almost all of the benefit** (loss < 1 point of the ≈ 3-point gain from learning). Learning
+  stops paying off at about **20 % wrong labels**; above that it is worse than not learning at all.
+- **Late labels hardly matter** (a delay of 200 photos costs < 1 point), so the teacher does not need to answer in
+  real time. **Labelling only 10–30 % of photos** keeps two thirds or more of the benefit, which cuts upload and
+  cloud cost.
+- **Learning from its own predictions is worse than not learning** (0.773 vs 0.778): a teacher is needed.
+- **PC and BP react the same way** to bad labels (BP slightly more robust at ≥ 30 % errors, ≈ 1 point), so the
+  energy comparison of PC vs BP is unchanged.
+- **Consequence for the controller:** when the teacher is likely to be wrong (very heavy damage), the right action is
+  *frozen*, not learning.
+
+**Limitation.** Teacher errors are simulated as random flips whose rate grows with damage. A real teacher's errors
+are concentrated on hard photos, which may hurt more. The next step is to replace the simulated teacher by the
+predictions of a real large detector (e.g. YOLOv8x) on the damaged photos.
 
 ## 2. The two ways to learn
 
@@ -463,6 +536,50 @@ locally. And the help arrives **late**: the camera keeps making the same mistake
 **Where batching makes sense.** For slow, deep re-training that does not need to be immediate: collect difficult photos
 during the day, send them overnight in one big batch, over a cable. Quick adaptation stays local (PC).
 
+### 6.5 A whole city: many slow edge devices vs one central cloud
+
+How do the costs scale with the number of cameras? Model (`scripts/fleet_model.py`), one simulated day in 1-minute slots:
+
+* **Damage is random and uneven.** Each camera has its own damage probability per minute, drawn from a
+  Beta(1.5, 13.5) distribution (mean 10 %, some cameras much worse). On top, **one city-wide smog episode** of 3 hours
+  degrades 70 % of the cameras at the same time. A degraded camera learns once per second (8 photos per step).
+* **Edge:** each camera learns on its own low-power ARM CPU (assumed 1 nJ per MAC).
+* **Cloud:** a share of a high-end GPU server. NVIDIA A100: 312 TFLOP/s (FP16) at 400 W, i.e. 2.6 pJ/MAC at peak;
+  assumed 20 % utilisation for small online updates, 13 pJ/MAC. Three ways to pay for it: a **rented share** (pay only
+  for use: communication + request handling + GPU work), **own servers autoscaled** (on only when needed, 250 W idle
+  each), or **own servers sized for the peak** (on all day).
+
+![City-scale model](figures/fleet_scaling.png)
+
+**How to read this figure.** *Left:* share of 1,000 cameras that need to learn, over one day (%); the jump is the smog
+episode. *Middle:* energy per camera per day (J, log scale) against the number of cameras (log scale), for this thesis'
+head. *Right:* the same for 1,000 cameras against the size of the learned part (weights, log scale), when every layer
+relaxes and the cloud sends weights back only every 10 minutes.
+
+Results, this thesis' head (16,512 weights), energy **per camera per day**:
+
+| Cameras | Edge PC | Edge BP | Cloud, rented share | Cloud, own servers, autoscaled | Cloud, own servers, sized for peak |
+|---|---|---|---|---|---|
+| 1 | 2.9 J | 2.2 J | 1.5 kJ | 4.9 MJ | 25.6 MJ |
+| 100 | 2.7 J | 2.0 J | 1.3 kJ | 257 kJ | 257 kJ |
+| 1,000 | 2.7 J | 2.1 J | 1.4 kJ | 26 kJ | 26 kJ |
+| 10,000 | 2.7 J | 2.1 J | 1.4 kJ | 7.1 kJ | 21 kJ (8 servers for the smog peak) |
+
+**What this shows.**
+1. **Edge cost per camera is flat:** each camera pays only for its own learning, whatever the city size.
+2. **Own cloud servers get cheaper per camera as the city grows** (idle power shared by more cameras), but stay far
+   above the edge. **Correlated smog sets the peak:** at 10,000 cameras, 8 servers are needed for 3 hours and sit idle
+   the rest of the day unless autoscaled.
+3. **A rented cloud share is the best cloud option (~1.4 kJ),** but it still pays for communication on every step,
+   about 500 times the edge.
+4. **The central cloud wins only for large learned models.** PC's work grows with T × W, so with weights sent back every
+   10 minutes, a shared cloud becomes cheaper than PC on the camera above about **180,000 learned weights**. BP on the
+   camera stays cheaper up to about 56 million. The thesis' head (16,512 weights) is well below both.
+
+**Limits.** Edge MAC energy, GPU utilisation, server idle power, capacity and the damage statistics are assumptions
+(listed with sources in the script). The edge MAC energy matters most: at 0.1 nJ instead of 1 nJ, every crossover moves
+10 times higher. Labels for cloud learning are assumed available (section 1.1).
+
 ---
 
 ## 7. What this means
@@ -527,5 +644,8 @@ Then re-run `python scripts/system_energy_model.py` with the new values in `PARA
 4. J. Aslan, K. Mayers, J. G. Koomey, C. France. "Electricity intensity of Internet data transmission: untangling the estimates." *Journal of Industrial Ecology* 22(4):785–798, 2018. doi:10.1111/jiec.12630 (0.06 kWh/GB for 2015, halving about every 2 years.)
 5. Microsoft Learn, "DSv2-series" (Standard_DS1_v2: 1 vCPU, 3.5 GiB). https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/dsv2-series
 6. M. Horowitz. "1.1 Computing's energy problem (and what we can do about it)." *IEEE International Solid-State Circuits Conference (ISSCC)*, 2014. (Energy per operation and per memory/data access.)
+
+7. NVIDIA, "A100 Tensor Core GPU" product page and datasheet (312 TFLOPS FP16 Tensor Core; 400 W TDP, SXM). https://www.nvidia.com/en-us/data-center/a100/
+8. J. Geerling, "Answering some questions about the Raspberry Pi 5", 2023 (idle 1.8 W at the wall). https://www.jeffgeerling.com/blog/2023/answering-some-questions-about-raspberry-pi-5/
 
 Check each reference against the original before citing it in the thesis.
