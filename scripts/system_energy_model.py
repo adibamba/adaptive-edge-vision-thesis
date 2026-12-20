@@ -12,8 +12,9 @@ rho = e_byte/e_mac. This script adds what that formula leaves out:
   * the cloud CPU (and its data-centre overhead, PUE) while it computes the update,
   * the real payload format: the implemented server receives JSON text, about 10x bigger than binary fp16.
 
-All inputs are in PARAMS below, each with its source. Measured values come from this repository's logs.
-Published values are placeholders until the Raspberry Pi measurements replace them.
+All inputs are in PARAMS below, each with its source. The edge values (price per calculation, camera cost of a cloud
+step on Ethernet and Wi-Fi, round trip, bandwidth) are measured on a Raspberry Pi 5 (docs/ENERGY_MODEL.md, section 8);
+the internet and cloud-CPU values are published estimates.
 
 Usage (project root):
   python scripts/system_energy_model.py

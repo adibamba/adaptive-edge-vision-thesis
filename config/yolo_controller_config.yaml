@@ -12,13 +12,15 @@ azure_cloud:
   endpoint_url: "${CLOUD_URL}/api/v1/cloud_bp_step" # default path; set CLOUD_URL in the environment
   timeout_seconds: 2.5
 
-# Energy model used by the logger and dashboard.
+# Energy model used by the logger and dashboard of the earlier YOLO prototype (scripts/run_yolo_surveillance.py).
+# Units as used there: "_w" values are multiplied by milliseconds, so they are joules per millisecond.
+# The thesis' energy results use scripts/system_energy_model.py, not these values.
 energy:
-  p_edge_pc_w: 0.0215 # source: simulation calibration; PLACEHOLDER - measure on target hardware (Raspberry Pi 5)
-  p_edge_ext_w: 0.02 # source: simulation calibration; PLACEHOLDER - measure on target hardware (Raspberry Pi 5)
-  p_tx_j_per_kb: 0.001 # source: simulation calibration; PLACEHOLDER - measure on target hardware (Raspberry Pi 5)
-  p_wait_j_per_ms: 0.0 # source: not measured; TODO: measure target wait power
-  cloud_overhead_factor_j: 0.293 # source: simulation calibration; PLACEHOLDER - measure on target hardware (Raspberry Pi 5)
+  p_edge_pc_w: 0.00133 # MEASURED Raspberry Pi 5, 20 Dec 2026: 1.33 W above idle while learning with PC = 0.00133 J per ms
+  p_edge_ext_w: 0.02 # PLACEHOLDER: YOLOv8n feature extraction on the Pi is not measured yet
+  p_tx_j_per_kb: 0.00123 # MEASURED Raspberry Pi 5, Wi-Fi: cloud step as built, 136 mJ / ~110.8 kB = 1.23 mJ per kB, waiting included
+  p_wait_j_per_ms: 0.0 # waiting is included in p_tx_j_per_kb (measured together)
+  cloud_overhead_factor_j: 0.293 # PLACEHOLDER from the simulation calibration (cloud side, not measured)
 
 circuit_breaker:
   max_failures: 3
