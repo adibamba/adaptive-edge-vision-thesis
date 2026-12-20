@@ -1,0 +1,19 @@
+AUROC damaged vs clean (mean over the 4 damage kinds), per severity, window = photos averaged
+signal           extra MACs/photo    W=1 s1    W=1 s3    W=1 s5    W=5 s1    W=5 s3    W=5 s5    W=8 s1    W=8 s3    W=8 s5   W=40 s1   W=40 s3   W=40 s5   W=40 all
+pc_free_energy            163,840     0.463     0.525     0.619     0.423     0.497     0.625     0.393     0.476     0.622     0.304     0.403     0.595   0.434
+mahalanobis                65,792     0.460     0.523     0.617     0.419     0.500     0.627     0.386     0.478     0.623     0.299     0.423     0.608   0.443
+feature_norm                  256     0.501     0.439     0.463     0.490     0.357     0.410     0.481     0.321     0.393     0.439     0.229     0.352   0.340
+head_energy                     0     0.491     0.546     0.570     0.480     0.579     0.628     0.483     0.591     0.647     0.438     0.560     0.607   0.535
+head_margin                     0     0.495     0.533     0.494     0.486     0.558     0.509     0.496     0.575     0.516     0.470     0.563     0.530   0.521
+mean_shift_feat               256     0.461     0.524     0.618     0.550     0.778     0.875     0.621     0.823     0.947     0.859     0.999     1.000   0.953
+mean_shift_head                 2     0.506     0.558     0.599     0.507     0.606     0.668     0.512     0.625     0.688     0.478     0.620     0.649   0.582
+
+per damage kind, W = 40, severity 3 and 5:
+  pc_free_energy   blur 0.524  dark 0.376  fog 0.389  noise 0.707
+  mahalanobis      blur 0.635  dark 0.341  fog 0.381  noise 0.705
+  feature_norm     blur 0.003  dark 0.346  fog 0.433  noise 0.381
+  head_energy      blur 1.000  dark 0.336  fog 0.174  noise 0.824
+  head_margin      blur 0.999  dark 0.641  fog 0.418  noise 0.129
+  mean_shift_feat  blur 1.000  dark 0.998  fog 1.000  noise 1.000
+  mean_shift_head  blur 0.994  dark 0.341  fog 0.302  noise 0.901
+saved logs/trigger_signals

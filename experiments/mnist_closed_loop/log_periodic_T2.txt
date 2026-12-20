@@ -1,0 +1,31 @@
+seed 0 pretrain acc 0.895 {'frozen': 0.759, 'pc': 0.787, 'bp': 0.808, 'hybrid': 0.806, 'oracle': 0.804, 'periodic_0.1': 0.789, 'periodic_0.2': 0.791, 'periodic_0.3': 0.795, 'periodic_0.4': 0.796, 'periodic_0.5': 0.798, 'periodic_0.6': 0.801, 'periodic_0.8': 0.805}
+seed 1 pretrain acc 0.891 {'frozen': 0.759, 'pc': 0.786, 'bp': 0.808, 'hybrid': 0.805, 'oracle': 0.803, 'periodic_0.1': 0.788, 'periodic_0.2': 0.791, 'periodic_0.3': 0.793, 'periodic_0.4': 0.795, 'periodic_0.5': 0.797, 'periodic_0.6': 0.799, 'periodic_0.8': 0.804}
+seed 2 pretrain acc 0.888 {'frozen': 0.767, 'pc': 0.787, 'bp': 0.808, 'hybrid': 0.803, 'oracle': 0.802, 'periodic_0.1': 0.789, 'periodic_0.2': 0.793, 'periodic_0.3': 0.795, 'periodic_0.4': 0.798, 'periodic_0.5': 0.8, 'periodic_0.6': 0.802, 'periodic_0.8': 0.806}
+
+strategy  acc_all  acc_drift acc_recov  final_clean  bp_steps  calm_bp  switches
+frozen   0.762±0.004 0.513±0.014 0.912±0.004 0.892±0.003 0 0.0 0.0
+pc       0.786±0.001 0.582±0.005 0.908±0.004 0.893±0.003 0 0.0 0.0
+bp       0.808±0.000 0.645±0.005 0.902±0.004 0.892±0.002 800 500.0 0.0
+hybrid   0.805±0.001 0.642±0.004 0.899±0.005 0.887±0.003 367 67.3 8.7
+oracle   0.803±0.001 0.640±0.004 0.897±0.005 0.884±0.003 300 0.0 6.0
+periodic_0.1 0.789±0.000 0.591±0.005 0.906±0.005 0.894±0.005 80 50.0 80.0
+periodic_0.2 0.792±0.001 0.598±0.006 0.906±0.005 0.892±0.003 160 100.0 80.0
+periodic_0.3 0.794±0.001 0.606±0.006 0.905±0.005 0.890±0.005 240 150.0 80.0
+periodic_0.4 0.796±0.001 0.612±0.006 0.905±0.004 0.891±0.005 320 200.0 80.0
+periodic_0.5 0.798±0.001 0.618±0.007 0.905±0.005 0.892±0.005 400 250.0 80.0
+periodic_0.6 0.801±0.001 0.624±0.006 0.904±0.005 0.891±0.005 480 300.0 79.7
+periodic_0.8 0.805±0.001 0.636±0.004 0.904±0.005 0.892±0.003 640 400.0 80.0
+detect delay (seed-wise, per episode): [[0, 0, 0], [0, 1, 0], [0, 1, 0]]
+frozen MACs 1.95e+09  up 0.00e+00 B  down 0.00e+00 B
+pc MACs 4.00e+09  up 0.00e+00 B  down 0.00e+00 B
+bp MACs 1.95e+09  up 3.02e+07 B  down 1.63e+07 B
+hybrid MACs 3.03e+09  up 1.48e+07 B  down 8.13e+06 B
+oracle MACs 3.23e+09  up 1.16e+07 B  down 6.40e+06 B
+periodic_0.1 MACs 3.80e+09  up 7.08e+06 B  down 4.07e+06 B
+periodic_0.2 MACs 3.59e+09  up 1.01e+07 B  down 4.07e+06 B
+periodic_0.3 MACs 3.39e+09  up 1.31e+07 B  down 8.13e+06 B
+periodic_0.4 MACs 3.18e+09  up 1.61e+07 B  down 8.13e+06 B
+periodic_0.5 MACs 2.98e+09  up 1.91e+07 B  down 1.22e+07 B
+periodic_0.6 MACs 2.77e+09  up 2.23e+07 B  down 1.22e+07 B
+periodic_0.8 MACs 2.36e+09  up 2.83e+07 B  down 1.63e+07 B
+break-even e_byte/e_mac  hybrid=pc: 39.810717055349734  hybrid=bp: 44.668359215096324  pc=bp: 39.810717055349734

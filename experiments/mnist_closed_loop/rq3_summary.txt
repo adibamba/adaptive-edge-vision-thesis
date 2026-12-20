@@ -1,0 +1,33 @@
+
+experiments/mnist_closed_loop/results_periodic_T2 (T = 2), energy with e_mac 20.86 nJ, rho 59
+strategy       duty   acc_drift  acc_all   energy (J)
+pc             0.00   0.582     0.786        83.5
+bp             1.00   0.645     0.808        97.9
+hybrid         0.46   0.642     0.805        91.0
+oracle         0.38   0.640     0.803        89.6
+periodic_0.1   0.10   0.591     0.789        92.9
+periodic_0.2   0.20   0.598     0.792        92.3
+periodic_0.3   0.30   0.606     0.794        96.8
+periodic_0.4   0.40   0.612     0.796        96.2
+periodic_0.5   0.50   0.618     0.798       100.6
+periodic_0.6   0.60   0.624     0.801       100.1
+periodic_0.8   0.80   0.636     0.805       104.0
+hybrid minus periodic at the same duty cycle: +0.027 (per seed [0.029, 0.028, 0.024])
+periodic accuracy at the hybrid's energy (91.0 J): 0.596  vs hybrid 0.642
+
+experiments/mnist_closed_loop/results_periodic_T5 (T = 5), energy with e_mac 20.86 nJ, rho 59
+strategy       duty   acc_drift  acc_all   energy (J)
+pc             0.00   0.604     0.794        86.5
+bp             1.00   0.645     0.808        97.9
+hybrid         0.45   0.643     0.806        92.4
+oracle         0.38   0.642     0.805        91.5
+periodic_0.1   0.10   0.611     0.796        95.7
+periodic_0.2   0.20   0.615     0.798        94.8
+periodic_0.3   0.30   0.621     0.800        98.9
+periodic_0.4   0.40   0.623     0.801        98.1
+periodic_0.5   0.50   0.628     0.802       102.2
+periodic_0.6   0.60   0.631     0.803       101.3
+periodic_0.8   0.80   0.639     0.806       104.6
+hybrid minus periodic at the same duty cycle: +0.017 (per seed [0.016, 0.02, 0.017])
+periodic accuracy at the hybrid's energy (92.4 J): 0.612  vs hybrid 0.643
+saved rq3_mnist.png, rq3_summary.json

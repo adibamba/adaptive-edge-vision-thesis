@@ -8,6 +8,7 @@ then deployed on a stream with drift episodes. Strategies:
   bp       : cloud backpropagation update every step
   hybrid   : PC by default, BP when the windowed free energy crosses a hysteresis band
   oracle   : like hybrid but BP exactly during drift episodes (upper bound on detection)
+  periodic_<d> (with --periodic): blind switcher, BP during the first round(d*P) steps of every P = 20 steps (RQ3 baseline)
 Edge cost is COUNTED (multiply-accumulates, bytes sent/received), not assumed in joules;
 energy is then computed for any ratio e_byte/e_mac (sensitivity analysis).
 Labels are assumed available after each prediction (prequential test-then-train).
@@ -114,6 +115,8 @@ def run_strategy(name, W0, stream_idx, Xtr, ytr, rng_seed, cfg):
         elif name == 'pc': state = 0
         elif name == 'bp': state = 1
         elif name == 'oracle': state = 1 if ep else 0
+        elif name.startswith('periodic_'):
+            P = cfg['period']; state = int(((s + cfg['phase']) % P) < round(float(name.split('_')[1]) * P))
         elif name == 'hybrid' and mu is not None:
             up_thr, lo_thr = mu + cfg['k_up']*sd, mu + cfg['k_lo']*sd
             if state == 0 and win > up_thr:
@@ -172,13 +175,14 @@ def energy(cost, e_mac, e_byte):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='data/MNIST/raw'); ap.add_argument('--seeds', type=int, default=5)
-    ap.add_argument('--out', default='results'); ap.add_argument('--T', type=int, default=20); ap.add_argument('--lr', type=float, default=0.01); a = ap.parse_args()
+    ap.add_argument('--out', default='results'); ap.add_argument('--T', type=int, default=20); ap.add_argument('--lr', type=float, default=0.01)
+    ap.add_argument('--periodic', action='store_true', help='add blind periodic switchers at duty cycles 0.1-0.8 (RQ3)'); a = ap.parse_args()
     d = Path(a.data)
     Xtr = load_idx(d/'train-images-idx3-ubyte'); ytr = load_idx(d/'train-labels-idx1-ubyte')
     Xte = load_idx(d/'t10k-images-idx3-ubyte');  yte = load_idx(d/'t10k-labels-idx1-ubyte')
     cfg = dict(B=48, steps=800, cal=50, win=5, k_up=3.0, k_lo=1.0, min_hold=10,
-               lr=a.lr, T=a.T, eta=0.1, sync_every=5, pre_steps=1500, pre_lr=0.02)
-    strategies = ['frozen', 'pc', 'bp', 'hybrid', 'oracle']
+               lr=a.lr, T=a.T, eta=0.1, sync_every=5, pre_steps=1500, pre_lr=0.02, period=20, phase=0)
+    strategies = ['frozen', 'pc', 'bp', 'hybrid', 'oracle'] + ([f'periodic_{d:g}' for d in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8)] if a.periodic else [])
     out = {s: [] for s in strategies}; Fcurves = {}
     for seed in range(a.seeds):
         rng = np.random.default_rng(1000+seed)
@@ -187,7 +191,7 @@ def main():
         for k in range(cfg['pre_steps']):                 # offline BP pretraining (clean)
             idx = pre_idx[(k*64) % 19900:(k*64) % 19900+64]
             bp_step(W0, prep(Xtr[idx]/255.0), np.eye(10)[ytr[idx]], cfg['pre_lr'])
-        pre_acc = evaluate_clean(W0, Xte[:2000], yte[:2000])
+        pre_acc = evaluate_clean(W0, Xte[:2000], yte[:2000]); cfg['phase'] = int(np.random.default_rng(900 + seed).integers(cfg['period']))
         for s in strategies:
             Wf, rec, cost = run_strategy(s, W0, stream_idx, Xtr, ytr, 5000+seed, cfg)
             r = summarize(rec, evaluate_clean(Wf, Xte[:2000], yte[:2000]), cost)
@@ -222,7 +226,7 @@ def main():
     ax[1].plot(np.array(Fcurves['hybrid']['state'])*max(Fcurves['hybrid']['win'])*0.9, color=cols['hybrid'], alpha=.6, label='mode (high = BP)')
     for a0, b0, k in EPISODES: ax[1].axvspan(a0, b0, color='k', alpha=0.07)
     ax[1].set_xlabel('step'); ax[1].set_title('Hybrid controller (seed 0)'); ax[1].legend(fontsize=8)
-    for s in strategies: ax[2].plot(ratios, np.array(E[s])*1e3, label=s, color=cols[s])
+    for s in strategies: ax[2].plot(ratios, np.array(E[s])*1e3, label=s, color=cols.get(s, '#bbbbbb'), lw=1 if s not in cols else 1.5)
     ax[2].set_xscale('log'); ax[2].set_yscale('log'); ax[2].set_xlabel('e_byte / e_mac (energy of moving 1 byte relative to 1 MAC)')
     ax[2].set_ylabel('edge energy for the stream (mJ, with e_mac = 1 nJ)'); ax[2].set_title('Energy vs. assumed cost ratio'); ax[2].legend(fontsize=8)
     plt.tight_layout(); plt.savefig(Path(a.out)/'closed_loop_mnist.png', dpi=150)
