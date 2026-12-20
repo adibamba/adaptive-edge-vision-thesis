@@ -18,8 +18,10 @@ import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 
 B, D, H, K = 8, 256, 64, 2
 N_PARAMS = D * H + H * K
-P = dict(rtt=0.0786, t_server=1.10e-3, bandwidth=20e6, p_wait=0.12, e_net=3.6e-6,
-         p_max=3.76, p_min=0.78, pue=1.185, e_mac=1e-9, fps=30)
+# rtt, bandwidth and e_mac MEASURED on the Raspberry Pi 5 (20 Dec 2026, see docs/ENERGY_MODEL.md section 8);
+# the Wi-Fi energy per byte below is still the published size-dependent curve (Huang et al. 2012).
+P = dict(rtt=0.0782, t_server=1.10e-3, bandwidth=41.95e6, p_wait=0.12, e_net=3.6e-6,
+         p_max=3.76, p_min=0.78, pue=1.185, e_mac=3.6095e-3 / (B * (20 * 4 * H + D * H + H * K)), fps=30)
 
 def wifi_e_byte(nbytes):
     x = np.clip(np.log10(nbytes), 4, 7)

@@ -37,15 +37,19 @@ PARAMS = {
     "smog_reach": (0.7, "ASSUMPTION: 70 % of cameras degraded during smog"),
     "steps_per_min": (60, "ASSUMPTION: one learning step (8 photos) per second while degraded"),
     "T": (20, "relaxation steps, as in the experiments"),
-    "e_mac_edge_J": (1e-9, "ASSUMPTION for an ARM CPU running numpy: 1 nJ/MAC (range 0.1-3.7 nJ); Raspberry Pi 5 idles at 1.8 W (J. Geerling)"),
+    "e_mac_edge_J": (3.6095e-3 / (B * (W_HEAD + W2_HEAD * 41)), "MEASURED Raspberry Pi 5, 20 Dec 2026: PC step (T=20, 8 photos) 3.61 mJ above idle "
+                     "/ its 174,080 counted MACs = 20.7 nJ per MAC for PC (Python/numpy overhead included; earlier assumption 1 nJ)"),
+    "e_mac_edge_bp_J": (1.065e-3 / (B * (W_HEAD + W2_HEAD)), "MEASURED Raspberry Pi 5, 20 Dec 2026: on-device BP step (8 photos) 1.07 mJ above idle "
+                        "/ 133,120 backward-pass MACs = 8.0 nJ per MAC for BP"),
     "e_mac_gpu_J": (13e-12, "NVIDIA A100: 312 TFLOP/s FP16 tensor at 400 W -> 2.6 pJ/MAC at peak; ASSUMPTION 20 % utilisation for small online updates -> 13 pJ/MAC"),
     "gpu_server_idle_W": (250.0, "ASSUMPTION: one GPU plus its share of the host, idle"),
     "server_capacity_steps_per_s": (1000.0, "ASSUMPTION: request handling limits one server to ~1,000 learning steps/s for a tiny head"),
     "PUE": (1.185, "Cloud Carbon Footprint, Azure"),
-    "e_byte_cam_J": (0.8e-6, "Huang et al. 2012, Wi-Fi bulk rate (0.1 uJ/bit)"),
+    "e_byte_cam_J": (1.225e-6, "MEASURED Raspberry Pi 5, Wi-Fi: one cloud step (as built) 136 mJ above idle / ~110.8 kB moved = 1.23 uJ per byte, "
+                     "waiting included (earlier: Huang et al. 2012 Wi-Fi bulk 0.8 uJ/B + 0.12 W tail)"),
     "e_net_J_per_byte": (3.6e-6, "Cloud Carbon Footprint, 0.001 kWh/GB"),
-    "p_wait_W": (0.12, "Huang et al. 2012, Wi-Fi tail power"),
-    "rtt_s": (0.0786, "MEASURED laptop -> Azure median"),
+    "p_wait_W": (0.0, "waiting is inside the measured per-byte cost above"),
+    "rtt_s": (0.0782, "MEASURED Raspberry Pi 5 -> Azure median (laptop: 78.6 ms)"),
     "sync_every": (5, "weights sent back every 5 cloud steps, as in the experiments"),
     "vcpu_dyn_W": (2.98, "Cloud Carbon Footprint, Azure: 3.76 - 0.78 W per busy vCPU"),
     "t_request_per_photo_s": (1.10e-3, "MEASURED: server time per photo on the Azure VM (request handling dominates)"),
@@ -74,7 +78,7 @@ def energy(N, kind="head", W=W_HEAD, seed=0, deg=None, sync_every=None):
     steps_min = deg.sum(1) * P["steps_per_min"]                  # learning steps per minute across the city
     total_steps = steps_cam.sum()
     e_edge_pc = total_steps * B * m["pc"] * P["e_mac_edge_J"]
-    e_edge_bp = total_steps * B * m["bp_bwd"] * P["e_mac_edge_J"]
+    e_edge_bp = total_steps * B * m["bp_bwd"] * P["e_mac_edge_bp_J"]
     nbytes = B * (2 * D + 1) + 2 * m["W"] / sync_every
     t_round = P["rtt_s"] + 8 * nbytes / 20e6
     per_step_comm = nbytes * (P["e_byte_cam_J"] + P["e_net_J_per_byte"]) + P["p_wait_W"] * t_round
@@ -106,7 +110,7 @@ def main():
         print(f"{r['N']:8d} {r['degraded_fraction']*100:8.1f}% {r['peak_servers']:9d} {j['edge_pc']:9.1f} {j['edge_bp']:9.1f} {j['cloud_shared']:11.1f} {j['cloud_autoscaled']:13.1f} {j['cloud_peak']:13.1f}")
     # crossover vs size of the learned part, N = 1000
     deg, p = simulate_degradation(1000, 0)
-    Ws = np.logspace(4, 8, 33)
+    Ws = np.logspace(3, 8, 41)
     cx = [energy(1000, "deep", int(w), deg=deg, sync_every=600) for w in Ws]   # weights back every 10 minutes
     out["crossover_N1000"] = [dict(W=int(w), **c["J_per_cam_day"]) for w, c in zip(Ws, cx)]
     def cross(a, b):

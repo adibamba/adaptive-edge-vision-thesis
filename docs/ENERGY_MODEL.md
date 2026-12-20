@@ -282,8 +282,8 @@ measurement.
   advantages are locality (no weight transport, no separate backward phase, no stored computational graph), which
   matters for neuromorphic and analog hardware rather than for a CPU.
 * **PC on the camera vs BP in the cloud (RQ2, what this thesis models).** Here the comparison is calculations against
-  communication, and PC wins by orders of magnitude (section 6). Even at the measured 0.26 ms per update and 3.7 W extra
-  power, a PC step costs about 1 mJ, far below the ≈ 70 mJ of a cloud step.
+  communication, and PC wins clearly (section 6). Measured on the Raspberry Pi 5, a PC step costs 3.6 mJ, against 70 mJ
+  for a cloud step in the best case for the cloud and about 560 mJ as built (section 8).
 * **Implementation note.** The energy model counts the PC step as $W + 2W_2T$ (21,632 MACs at $T$ = 20), assuming $\mu_1$
   is reused from the inference pass. The exact count with reuse is 21,760 (one extra 128-MAC product), so $\rho^*$
   becomes 16.3 instead of 16.2. The current code recomputes $\mu_1$ (38,144 MACs at $T$ = 20); without reuse, $\rho^*$
@@ -405,9 +405,10 @@ $\rho = 100$ is **not a measurement**. It is an example of a link where sending 
 There a cloud step costs the camera $10{,}709 \times 100 \approx 1.07$ million MAC-equivalents, about **6 times** a PC step.
 
 ### 5.3 Where real links sit
-Using published Wi-Fi values (section 6) with $e_\text{mac} = 1$ nJ, the effective ρ of the camera (including the
-radio staying on while waiting) is about **1,800** at bulk transfer rates and **49,000** for small transfers like ours.
-Both are far above 16.
+**Measured on the Raspberry Pi 5** (section 8), the effective ρ of the camera, waiting and HTTP/JSON work included, is
+about **56 on Ethernet and 59 on Wi-Fi**: above the break-even of 16, but by a factor of 3.5, not of 100 or more. With
+$e_\text{mac} = 1$ nJ, published Wi-Fi values had given about 1,800 (bulk) and 49,000 (small transfers); at the
+measured price per calculation they give 86 and 2,349, still above what the Pi shows.
 
 ![Energy vs rho](figures/energy_vs_rho_person.png)
 
@@ -415,7 +416,8 @@ Both are far above 16.
 *y-axis:* camera energy for the whole 250-step stream (2,000 photos), in millijoules, log scale, assuming one
 calculation costs 1 nJ. *Lines:* one per strategy. The flat lines (frozen, always-PC) do not send data, so ρ does not
 affect them. Always-BP grows with ρ because it sends the most. The dashed line is the break-even ρ* ≈ 16, where
-always-PC and always-BP cross. The orange vertical lines show where published Wi-Fi values place a real camera.
+always-PC and always-BP cross. The orange vertical lines show where published Wi-Fi values place a camera; the black dash-dotted line is the
+measured Raspberry Pi 5 on Wi-Fi.
 
 ---
 
@@ -436,14 +438,15 @@ $$E_\text{PC step} = N_\text{mac,PC}\; e_\text{mac}$$
 
 | Symbol | Value used | Source | In plain words |
 |---|---|---|---|
-| $e_\text{mac}$ | 1 nJ (0.37–3.7) | assumption from Raspberry Pi 4 power: 6.4 W full load vs 2.7 W idle [1], at 1–10 GMAC/s | price of one calculation |
+| $e_\text{mac}$ | **20.9 nJ** (20.7–21.1) | **measured**, Raspberry Pi 5 (section 8); earlier assumption 1 nJ from Raspberry Pi 4 power [1] | price of one calculation |
+| camera cost of a cloud step, as built | **129 mJ** Ethernet, **136 mJ** Wi-Fi | **measured**, Raspberry Pi 5 (section 8); 1.16 and 1.23 µJ per byte, waiting included | what one cloud step costs the camera |
 | $e_\text{byte}$ Wi-Fi, small transfers | 48 µJ/B (6 µJ/bit) | Huang et al. 2012 [2], 10 KB transfers | price of one byte over Wi-Fi when messages are small |
 | $e_\text{byte}$ Wi-Fi, bulk | 0.8 µJ/B (0.1 µJ/bit) | Huang et al. 2012 [2], 10 MB transfers | same, for big files |
 | $e_\text{byte}$ Ethernet | 0 | best case for the cloud; to be measured | cable assumed free |
 | $P_\text{wait}$ Wi-Fi | 0.12 W | Huang et al. 2012 [2], Wi-Fi "tail" power | radio stays awake after sending |
 | $P_\text{wait}$ Ethernet | 0 | best case; to be measured | |
-| RTT | 78.6 ms (Azure), 8.9 ms (local) | **measured**, 24,000 requests | time for a message to go and come back |
-| bandwidth | 20 Mbit/s each way | assumption; measure with a speed test | internet speed |
+| RTT | 78.2 ms (Azure, from the Pi), 8.9 ms (local) | **measured**: Pi 30 requests; laptop 24,000 requests (78.6 ms) | time for a message to go and come back |
+| bandwidth | 41.95 Mbit/s each way | **measured** from the Pi (93.5 up, 42.0 down; slower used) | internet speed |
 | $t_\text{server}$ | $8 \times 1.10$ ms | **measured** per request on the Azure VM | cloud computing time per step |
 | $e_\text{net}$ | 3.6 µJ/B (0.001 kWh/GB); high 216 µJ/B (0.06 kWh/GB) | Cloud Carbon Footprint [3]; Aslan et al. 2018 [4] | routers and cables in between |
 | $P_\text{min}, P_\text{max}$ | 0.78 W, 3.76 W per vCPU | Cloud Carbon Footprint, Azure averages [3] | cloud CPU power idle / busy |
@@ -525,12 +528,16 @@ Wi-Fi, Azure).
 
 | Photos per message | Camera energy per step | Whole-system energy per step | × local PC | Improved model back after |
 |---|---|---|---|---|
-| 8 (every step) | 831 mJ | 996 mJ | ≈ 5,800× | 0.4 s |
-| 40 | 194 mJ | 263 mJ | ≈ 1,500× | 1.5 s |
-| 200 | 57 mJ | 108 mJ | ≈ 620× | 7 s |
-| 1,000 | 21 mJ | 68 mJ | ≈ 390× | 35 s |
-| 10,000 | 6 mJ | 52 mJ | ≈ 300× | ≈ 6 min |
-| **local PC** | **0.17 mJ** | **0.17 mJ** | 1× | **next frame (33 ms)** |
+| 8 (every step) | 830 mJ | 995 mJ | ≈ 276× | 0.4 s |
+| 40 | 193 mJ | 263 mJ | ≈ 73× | 1.5 s |
+| 200 | 57 mJ | 108 mJ | ≈ 30× | 7 s |
+| 1,000 | 21 mJ | 68 mJ | ≈ 19× | 35 s |
+| 10,000 | 6 mJ | 52 mJ | ≈ 14× | ≈ 6 min |
+| **local PC (measured)** | **3.6 mJ** | **3.6 mJ** | 1× | **next frame (33 ms)** |
+
+Price per calculation, RTT and bandwidth are the Pi measurements; the camera's Wi-Fi cost per byte is still the
+published size-dependent curve (Huang et al. 2012), which section 8 shows overstates the Pi's cost about 40-fold for
+small messages, so the first rows are pessimistic for the cloud.
 
 ![Frame by frame vs batches](figures/energy_batching.png)
 
@@ -543,7 +550,7 @@ transfers cost less per byte (Wi-Fi: about 6 µJ/bit for 10 KB, 0.1 µJ/bit for 
 back once per message instead of once per step.
 
 **Why batching is not enough.** What is left after batching is the internet and the cloud computer, which still have to
-handle every photo. Even with 10,000 photos per message the cloud route costs about **300 times** more than learning
+handle every photo. Even with 10,000 photos per message the cloud route costs about **14 times** more than learning
 locally. And the help arrives **late**: the camera keeps making the same mistakes while it collects photos and waits.
 
 **Where batching makes sense.** For slow, deep re-training that does not need to be immediate: collect difficult photos
@@ -556,7 +563,9 @@ How do the costs scale with the number of cameras? Model (`scripts/fleet_model.p
 * **Damage is random and uneven.** Each camera has its own damage probability per minute, drawn from a
   Beta(1.5, 13.5) distribution (mean 10 %, some cameras much worse). On top, **one city-wide smog episode** of 3 hours
   degrades 70 % of the cameras at the same time. A degraded camera learns once per second (8 photos per step).
-* **Edge:** each camera learns on its own low-power ARM CPU (assumed 1 nJ per MAC).
+* **Edge:** each camera learns on its own ARM CPU, priced with the Raspberry Pi 5 measurements: 20.7 nJ per MAC for PC
+  and 8.0 nJ per MAC for BP (from the measured 3.61 and 1.07 mJ per step). Camera communication: 1.23 µJ per byte
+  (measured, Wi-Fi, waiting included).
 * **Cloud:** a share of a high-end GPU server. NVIDIA A100: 312 TFLOP/s (FP16) at 400 W, i.e. 2.6 pJ/MAC at peak;
   assumed 20 % utilisation for small online updates, 13 pJ/MAC. Three ways to pay for it: a **rented share** (pay only
   for use: communication + request handling + GPU work), **own servers autoscaled** (on only when needed, 250 W idle
@@ -573,25 +582,27 @@ Results, this thesis' head (16,512 weights), energy **per camera per day**:
 
 | Cameras | Edge PC | Edge BP | Cloud, rented share | Cloud, own servers, autoscaled | Cloud, own servers, sized for peak |
 |---|---|---|---|---|---|
-| 1 | 2.9 J | 2.2 J | 1.5 kJ | 4.9 MJ | 25.6 MJ |
-| 100 | 2.7 J | 2.0 J | 1.3 kJ | 257 kJ | 257 kJ |
-| 1,000 | 2.7 J | 2.1 J | 1.4 kJ | 26 kJ | 26 kJ |
-| 10,000 | 2.7 J | 2.1 J | 1.4 kJ | 7.1 kJ | 21 kJ (8 servers for the smog peak) |
+| 1 | 60 J | 18 J | 1.4 kJ | 4.9 MJ | 25.6 MJ |
+| 100 | 55 J | 16 J | 1.3 kJ | 257 kJ | 257 kJ |
+| 1,000 | 56 J | 17 J | 1.3 kJ | 26 kJ | 26 kJ |
+| 10,000 | 56 J | 17 J | 1.3 kJ | 7.1 kJ | 21 kJ (8 servers for the smog peak) |
 
 **What this shows.**
 1. **Edge cost per camera is flat:** each camera pays only for its own learning, whatever the city size.
 2. **Own cloud servers get cheaper per camera as the city grows** (idle power shared by more cameras), but stay far
    above the edge. **Correlated smog sets the peak:** at 10,000 cameras, 8 servers are needed for 3 hours and sit idle
    the rest of the day unless autoscaled.
-3. **A rented cloud share is the best cloud option (~1.4 kJ),** but it still pays for communication on every step,
-   about 500 times the edge.
-4. **The central cloud wins only for large learned models.** PC's work grows with T × W, so with weights sent back every
-   10 minutes, a shared cloud becomes cheaper than PC on the camera above about **180,000 learned weights**. BP on the
-   camera stays cheaper up to about 56 million. The thesis' head (16,512 weights) is well below both.
+3. **A rented cloud share is the best cloud option (~1.3 kJ),** but it still pays for communication on every step,
+   about 23 times edge PC and 78 times edge BP for this head.
+4. **The central cloud wins for larger learned models, and much earlier than estimated before the measurement.** If
+   every layer relaxes, PC's work grows with T × W; at the measured 20.7 nJ per MAC a shared cloud (weights back every
+   10 minutes) becomes cheaper than PC on the camera above about **7,500 learned weights** (estimate with 1 nJ:
+   180,000). BP on the camera stays cheaper up to about **420,000** (before: 56 million). The thesis' head stays on the
+   edge side because only its small second layer relaxes (21,760 MACs per photo, not 41 × 16,512).
 
-**Limits.** Edge MAC energy, GPU utilisation, server idle power, capacity and the damage statistics are assumptions
-(listed with sources in the script). The edge MAC energy matters most: at 0.1 nJ instead of 1 nJ, every crossover moves
-10 times higher. Labels for cloud learning are assumed available (section 1.1).
+**Limits.** GPU utilisation, server idle power, capacity and the damage statistics are assumptions (listed with sources
+in the script). The edge price per MAC is measured for this head in Python; larger layers use the CPU more efficiently,
+so for large models the edge cost is overstated and the crossovers are pessimistic for the edge. Labels for cloud learning are assumed available (section 1.1).
 
 ---
 
