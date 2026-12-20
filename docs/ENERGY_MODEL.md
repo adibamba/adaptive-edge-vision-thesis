@@ -287,8 +287,8 @@ measurement.
 * **Implementation note.** The energy model counts the PC step as $W + 2W_2T$ (21,632 MACs at $T$ = 20), assuming $\mu_1$
   is reused from the inference pass. The exact count with reuse is 21,760 (one extra 128-MAC product), so $\rho^*$
   becomes 16.3 instead of 16.2. The current code recomputes $\mu_1$ (38,144 MACs at $T$ = 20); without reuse, $\rho^*$
-  would be about 28.5. Either way real links (ρ ≈ 1,800–49,000) are far above the break-even, so the conclusions do not
-  change. Reusing $\mu_1$ is a one-line optimisation.
+  would be about 28.5. The measured links of the Raspberry Pi 5 (ρ ≈ 56–59, section 8) are above both, so the
+  conclusions do not change, but the margin without reuse is only about 2×. Reusing $\mu_1$ is a one-line optimisation.
 
 ### 4b.4 Whole system: complexity per learning step ($B$ photos)
 
