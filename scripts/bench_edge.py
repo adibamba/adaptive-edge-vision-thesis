@@ -3,8 +3,8 @@ r"""Measure what the edge device (your PC, or the Raspberry Pi) really costs per
 Run it on the machine you want to measure:
   python scripts/bench_edge.py                                   # compute timing only
   python scripts/bench_edge.py --url                             # plus network delay to the server
-Writes logs/edge_bench_<machine>.json. Replace the placeholder '12 ms' in the energy model with the
-number measured here, and multiply by a measured power draw (USB power meter) to get joules.
+Writes logs/edge_bench_<machine>.json. Timing only: for energy per step, run scripts/pi_energy_phases.py with a USB
+power meter logging, then scripts/meter_to_energy.py (docs/RASPBERRY_PI.md, section 3).
 """
 import argparse, importlib.util, json, platform, socket, statistics as st, time
 from pathlib import Path

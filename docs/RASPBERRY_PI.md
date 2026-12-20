@@ -32,6 +32,24 @@ start with the numpy-only tests below.
 | 6 | YOLO extraction on the Pi (optional) | time per frame for the real backbone |
 
 ## 3. Measuring energy (what makes the numbers real)
+
+**Done on 20 Dec 2026 (Raspberry Pi 5): results in `docs/ENERGY_MODEL.md`, section 8.** The procedure that worked:
+
+1. Wiring: supply → meter USB-C IN → short USB-C cable → Pi power port; meter PC port (micro-USB) → logging PC
+   (OpenFNB58, USB mode). Check the cable: `vcgencmd pmic_read_adc EXT5V_V` must be within 0.15 V of the meter's VBUS,
+   and `vcgencmd get_throttled` must read `0x0`. A thin cable dropped 0.74 V and put the Pi in under-voltage.
+2. Fix the fan so it cannot switch during a run: add `dtparam=fan_temp0=20000`, `dtparam=fan_temp0_hyst=5000`,
+   `dtparam=fan_temp0_speed=125` to `/boot/firmware/config.txt` and reboot.
+3. After every boot: `echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor`.
+   No HDMI, keyboard or mouse during runs; one network at a time.
+4. Start the meter recording, then three runs in the background (survives an SSH drop):
+   `nohup bash -c 'for i in 1 2 3; do python scripts/pi_energy_phases.py --network ethernet --url http://<VM_IP>:8000 --rest 120 --wait 0 > logs/run_eth_$i.txt 2>&1; vcgencmd get_throttled >> logs/run_eth_$i.txt; sleep 60; done' > /dev/null 2>&1 &`
+5. Export the CSV (keep the PC awake: `powercfg /change standby-timeout-ac 0`), copy it to the Pi, then
+   `python scripts/meter_to_energy.py --meter logs/<file>.csv --phases <the three phase logs> --auto-align`.
+   Accept a run only if its rest phases stay near 0 W extra and its log ends with `throttled=0x0`.
+
+The original plan, kept for reference:
+
 1. Plug the Pi's power through the USB meter. Note idle watts.
 2. Run a loop of the PC step (or `bench_edge.py` with a large `--n`) and note watts while it runs.
 3. Do the same during the cloud step (the Pi sends and waits).
@@ -59,6 +77,7 @@ The backbone time is a separate number (test 6) and probably dominates on a Pi.
 - Wrong CPU architecture wheels: use 64-bit OS; if a package fails to install, try `pip install --prefer-binary`.
 - `ultralytics`/`torch` are heavy on a Pi; consider exporting YOLOv8n to ONNX or NCNN for speed later.
 - Thermal throttling during long runs: log temperature and use a heatsink or fan.
+- Under-voltage from a thin USB-C cable: `vcgencmd get_throttled` other than `0x0` means the run is not usable.
 - Azure firewall: add the Pi's public IP; the home/lab IP can change.
 - Use the same `--epochs` and seed as the laptop run when comparing.
 

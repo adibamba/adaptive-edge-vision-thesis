@@ -12,8 +12,9 @@ rho = e_byte/e_mac. This script adds what that formula leaves out:
   * the cloud CPU (and its data-centre overhead, PUE) while it computes the update,
   * the real payload format: the implemented server receives JSON text, about 10x bigger than binary fp16.
 
-All inputs are in PARAMS below, each with its source. Measured values come from this repository's logs.
-Published values are placeholders until the Raspberry Pi measurements replace them.
+All inputs are in PARAMS below, each with its source. The edge values (price per calculation, camera cost of a cloud
+step on Ethernet and Wi-Fi, round trip, bandwidth) are measured on a Raspberry Pi 5 (docs/ENERGY_MODEL.md, section 8);
+the internet and cloud-CPU values are published estimates.
 
 Usage (project root):
   python scripts/system_energy_model.py
@@ -34,15 +35,24 @@ BYTES_PER_PHOTO_BIN = 2 * D + 1           # 256 features as fp16 + 1-byte label 
 BYTES_PER_PHOTO_JSON = 5307               # measured: mean upload per request in logs/cloud_azure.json (JSON text)
 JSON_FACTOR = BYTES_PER_PHOTO_JSON / BYTES_PER_PHOTO_BIN   # ~10.3; also applied to weights sent as JSON (assumption)
 
+BYTES_PER_STEP_JSON = B * BYTES_PER_PHOTO_JSON + 2 * N_PARAMS * JSON_FACTOR / SYNC_EVERY   # ~110,800 B, as built
+
+# Raspberry Pi 5 measurements, 20 Dec 2026 (FNB58 USB meter, scripts/pi_energy_phases.py + scripts/meter_to_energy.py;
+# clean power: throttled=0x0, fan fixed, CPU governor 'performance'; 3 Ethernet + 3 Wi-Fi runs). Energy above idle, per step of 8 photos.
+PI_PC_STEP_J = dict(median=3.6095e-3, low=3.574e-3, high=3.652e-3)          # 6 runs, T = 20
+PI_CLOUD_STEP_J = dict(ethernet=129.047e-3, wifi=135.716e-3)                 # medians of 3 runs each, JSON client as built
+
 def macs_pc_extra(T):                     # extra multiply-accumulates of one PC update, per photo (from the code)
     return T * 4 * H + D * H + H * K
 
 # ----------------------------------------------------------------------------------------------- parameters
 PARAMS = {
     # EDGE COMPUTE --------------------------------------------------------------------------------------------
-    "e_mac_J": dict(value=1e-9, low=0.37e-9, high=3.7e-9,
-        source="ASSUMPTION. Raspberry Pi 4: 6.4 W under full CPU load vs 2.7 W idle (pidramble.com) = 3.7 W extra; "
-               "at an assumed 1-10 GMAC/s this is 0.37-3.7 nJ per MAC. Replace with Pi measurement."),
+    "e_mac_J": dict(value=PI_PC_STEP_J["median"] / (B * macs_pc_extra(20)),
+        low=PI_PC_STEP_J["low"] / (B * macs_pc_extra(20)), high=PI_PC_STEP_J["high"] / (B * macs_pc_extra(20)),
+        source="MEASURED on Raspberry Pi 5 (20 Dec 2026): PC step (T=20, 8 photos) = 3.61 mJ above idle, median of 6 runs "
+               "(range 3.57-3.65 mJ), divided by its 173,056 counted MACs = 20.9 nJ per MAC (Python/numpy overhead "
+               "included). Previous assumption: 1 nJ (0.37-3.7 nJ) from Raspberry Pi 4 load power."),
     # WIRELESS / WIRED LINK -----------------------------------------------------------------------------------
     "wifi_small_e_byte_J": dict(value=6e-6 * 8,
         source="Huang et al., MobiSys 2012: Wi-Fi 6 uJ/bit for 10 KB transfers (smartphone), incl. per-transfer overhead."),
@@ -54,6 +64,15 @@ PARAMS = {
         source="BEST CASE FOR THE CLOUD: marginal energy per byte on Ethernet set to 0 (no published Pi value; measure)."),
     "eth_P_wait_W": dict(value=0.0,
         source="BEST CASE FOR THE CLOUD: no extra edge power while waiting on Ethernet (measure)."),
+    "eth_measured_e_byte_J": dict(value=PI_CLOUD_STEP_J["ethernet"] / BYTES_PER_STEP_JSON,
+        source="MEASURED on Raspberry Pi 5, Ethernet: one cloud BP step (JSON client as built, 8 requests, 307 ms) costs the Pi "
+               "129 mJ above idle (0.42 W), median of 3 runs. Spread over the ~110.8 kB the step moves = effective edge "
+               "cost per byte, waiting and HTTP/JSON work included."),
+    "wifi_measured_e_byte_J": dict(value=PI_CLOUD_STEP_J["wifi"] / BYTES_PER_STEP_JSON,
+        source="MEASURED on Raspberry Pi 5, Wi-Fi: one cloud BP step costs the Pi 136 mJ above idle (0.42 W, 319 ms), "
+               "median of 3 runs; same per-byte attribution as Ethernet. About 40x below the smartphone value above."),
+    "measured_P_wait_W": dict(value=0.0,
+        source="Waiting is already inside the measured per-step energy, so no separate waiting term for the measured links."),
     # NETWORK BETWEEN EDGE AND CLOUD --------------------------------------------------------------------------
     "e_net_J_per_byte": dict(value=0.001 * 3.6e6 / 1e9, high=0.06 * 3.6e6 / 1e9,
         source="Cloud Carbon Footprint methodology: 0.001 kWh/GB (value); Aslan et al. 2018, J. Ind. Ecol. 22(4): "
@@ -61,8 +80,9 @@ PARAMS = {
     # CLOUD ---------------------------------------------------------------------------------------------------
     "t_server_per_photo_s": dict(value=1.10e-3,
         source="MEASURED: median server compute time per request on the Azure VM (logs/cloud_azure.json)."),
-    "rtt_s": dict(value=78.6e-3, local=8.9e-3,
-        source="MEASURED: median round-trip time laptop->Azure 78.6 ms, laptop->local server 8.9 ms (24,000 requests)."),
+    "rtt_s": dict(value=78.2e-3, local=8.9e-3,
+        source="MEASURED: median round-trip time Raspberry Pi 5 -> Azure 78.2 ms (p95 80.6 ms, 30 requests, bench_edge.py, "
+               "20 Dec 2026); laptop->Azure was 78.6 ms. Laptop->local server 8.9 ms (24,000 requests)."),
     "vcpu_P_min_W": dict(value=0.78, source="Cloud Carbon Footprint: Azure average minimum watts per vCPU."),
     "vcpu_P_max_W": dict(value=3.76, source="Cloud Carbon Footprint: Azure average maximum watts per vCPU."),
     "n_vcpu": dict(value=1, source="Azure Standard_DS1_v2: 1 vCPU, 3.5 GiB memory (Microsoft Learn, DSv2-series)."),
@@ -70,8 +90,9 @@ PARAMS = {
     "mem_W_per_GB": dict(value=0.392, source="Cloud Carbon Footprint: 0.000392 kWh per GB-hour = 0.392 W per GB."),
     "PUE": dict(value=1.185, source="Cloud Carbon Footprint: Azure PUE 1.185 (data-centre overhead: cooling, power)."),
     # LINK SPEED ----------------------------------------------------------------------------------------------
-    "bandwidth_bps": dict(value=20e6,
-        source="ASSUMPTION: 20 Mbit/s each way. Measure your own with a speed test from the Pi."),
+    "bandwidth_bps": dict(value=41.95e6, up=93.45e6, down=41.95e6,
+        source="MEASURED from the Raspberry Pi 5 with speedtest-cli (19 Dec 2026): 93.45 Mbit/s up, 41.95 Mbit/s down; "
+               "the slower direction is used for both. Previous assumption: 20 Mbit/s."),
     "frame_period_s": dict(value=1 / 30, source="30 frames per second camera."),
 }
 P = {k: v["value"] for k, v in PARAMS.items()}
@@ -81,6 +102,8 @@ LINKS = {   # name: (e_byte, P_wait, payload factor)
     "Wi-Fi bulk rate, binary":                ("wifi_bulk_e_byte_J", "wifi_P_wait_W", 1.0),
     "Wi-Fi small transfers, binary":          ("wifi_small_e_byte_J", "wifi_P_wait_W", 1.0),
     "Wi-Fi small transfers, JSON (as built)": ("wifi_small_e_byte_J", "wifi_P_wait_W", JSON_FACTOR),
+    "Ethernet, JSON (measured, Pi 5)":        ("eth_measured_e_byte_J", "measured_P_wait_W", JSON_FACTOR),
+    "Wi-Fi, JSON (measured, Pi 5)":           ("wifi_measured_e_byte_J", "measured_P_wait_W", JSON_FACTOR),
 }
 
 # ----------------------------------------------------------------------------------------------- per-step model
@@ -144,9 +167,10 @@ def fig_per_step(T, out):
     ax.bar(x, edge, w, color=COL["bp"], label="BP in the cloud: camera's energy only")
     ax.bar(x + w, system, w, color="#b5410f", label="BP in the cloud: whole system (camera + internet + cloud)")
     for i in range(len(x)):
-        if edge[i] > 0: ax.text(x[i], edge[i] * 1.15, f"{edge[i]:.2g}", ha="center", fontsize=8)
+        fmt = lambda v: f"{v:,.0f}" if v >= 10 else f"{v:.2g}"
+        if edge[i] > 0: ax.text(x[i], edge[i] * 1.15, fmt(edge[i]), ha="center", fontsize=7)
         else: ax.text(x[i], 1.3e-2, "0\n(best\ncase)", ha="center", fontsize=7.5)
-        ax.text(x[i] + w, system[i] * 1.15, f"{system[i]:.2g}", ha="center", fontsize=8)
+        ax.text(x[i] + w, system[i] * 1.6, fmt(system[i]), ha="center", fontsize=7)
     ax.text(x[0] - w, hi * 1.15, f"{pc:.2g}", ha="center", fontsize=8)
     ax.set_yscale("log"); ax.set_ylim(1e-2, max(system) * 6)
     ax.set_xticks(x); ax.set_xticklabels([n.replace(", ", ",\n") for n in names], fontsize=9)
@@ -154,7 +178,7 @@ def fig_per_step(T, out):
     ax.set_ylabel("Energy for ONE learning step of 8 photos (mJ, log scale)")
     ax.set_title(f"Energy of one learning step: local PC vs cloud BP (person task, T = {T})")
     ax.legend(fontsize=8, loc="upper left", frameon=False)
-    ax.text(0.99, 0.97, "PC error bar: e_mac from 0.37 to 3.7 nJ per calculation\nNumbers on bars in mJ", transform=ax.transAxes, ha="right", va="top", fontsize=8)
+    ax.text(0.99, 0.97, "PC error bar: measured range over 6 runs on the Pi 5\nNumbers on bars in mJ", transform=ax.transAxes, ha="right", va="top", fontsize=8)
     fig.tight_layout(); fig.savefig(out, dpi=160); plt.close(fig)
 
 def fig_breakdown(out):
@@ -177,7 +201,7 @@ def fig_breakdown(out):
 def fig_bandwidth(T, out):
     bws = np.logspace(5, 9, 81)                         # 0.1 Mbit/s .. 1 Gbit/s
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.6))
-    for rtt, lab, ls in [(P["rtt_s"], "Azure (RTT 78.6 ms, measured)", "-"), (PARAMS["rtt_s"]["local"], "nearby server (RTT 8.9 ms, measured)", "--")]:
+    for rtt, lab, ls in [(P["rtt_s"], f"Azure (RTT {P['rtt_s'] * 1e3:.1f} ms, measured)", "-"), (PARAMS["rtt_s"]["local"], "nearby server (RTT 8.9 ms, measured)", "--")]:
         ax[0].plot(bws / 1e6, [1e3 * bp_step_parts("Wi-Fi small transfers, binary", bw=b, rtt=rtt)["t_round_s"] for b in bws], ls, color=COL["bp"], lw=2, label=lab + ", binary")
         ax[0].plot(bws / 1e6, [1e3 * bp_step_parts("Wi-Fi small transfers, JSON (as built)", bw=b, rtt=rtt)["t_round_s"] for b in bws], ls, color="#6250d6", lw=2, label=lab + ", JSON")
     ax[0].axhline(1e3 * P["frame_period_s"], color="#333", lw=1); ax[0].text(0.12, 1e3 * P["frame_period_s"] * 1.08, "one video frame at 30 fps (33 ms)", fontsize=8)
@@ -204,8 +228,12 @@ def fig_rho(res, T, out):
     fig, ax = plt.subplots(figsize=(10, 5.2))
     for s in strats: ax.plot(ratios, E[s], color=COL[s], lw=2, label=lab[s])
     ax.axvline(rstar, color="#333", lw=1, ls="--"); ax.text(rstar * 1.08, ax.get_ylim()[0] if False else E["frozen"][0] * 1.3, f"break-even\nrho* = {rstar:.0f}", fontsize=8)
-    ax.axvline(100, color="#333", lw=1, ls=":"); ax.text(108, E["frozen"][0] * 1.3, "rho = 100\n(example: sending\nis expensive)", fontsize=8)
-    ymax = max(E["bp"]); marks = [("Wi-Fi bulk rate", "Wi-Fi bulk rate, binary"), ("Wi-Fi small transfers", "Wi-Fi small transfers, binary")]
+    ax.axvline(100, color="#333", lw=1, ls=":"); ax.text(108, max(E["bp"]) * 0.25, "rho = 100\n(example: sending\nis expensive)", fontsize=8)
+    ymax = max(E["bp"])
+    marks = [("Wi-Fi bulk rate", "Wi-Fi bulk rate, binary"), ("Wi-Fi small transfers", "Wi-Fi small transfers, binary")]
+    rm = effective_rho("Wi-Fi, JSON (measured, Pi 5)")
+    ax.axvline(rm, color="#111", lw=1.5, ls="-.")
+    ax.text(rm * 0.92, E["frozen"][0] * 25, f"Wi-Fi, MEASURED\n(Pi 5, edge only)\nrho ~ {rm:,.0f}", fontsize=8, color="#111", ha="right")
     for j, (txt, n) in enumerate(marks):
         r = effective_rho(n)
         if r < ratios[-1]:

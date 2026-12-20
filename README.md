@@ -2,8 +2,8 @@
 
 Master's thesis code and results. The idea: an edge camera adapts a small classifier head **locally with Predictive Coding (PC)**, or sends the update to a **cloud Backpropagation (BP)** service, and a controller chooses between them to save energy at acceptable accuracy.
 
-> **Status (November 2026): work in progress.**
-> All accuracy numbers below are measured on held-out data. **All energy numbers are modelled** (counted operations and transmitted bytes, swept over an assumed cost ratio), **not measured on hardware**. Raspberry Pi power measurements are the next step and will replace the model. See [What is not shown yet](#what-is-not-shown-yet).
+> **Status (December 2026): work in progress.**
+> All accuracy numbers below are measured on held-out data. **Edge energy is now measured on a Raspberry Pi 5** with a USB power meter (20 Dec 2026: 3 Ethernet + 3 Wi-Fi runs, clean power): a PC step, an on-device BP step and a cloud BP step. The internet's and the cloud CPU's energy remain modelled with published values. See [Raspberry Pi measurements](#raspberry-pi-measurements) and [What is not shown yet](#what-is-not-shown-yet).
 
 ---
 
@@ -16,7 +16,7 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 5. [What is not shown yet](#what-is-not-shown-yet)
 6. [Repository layout](#repository-layout)
 7. [How to reproduce](#how-to-reproduce)
-8. [Raspberry Pi plan](#raspberry-pi-plan)
+8. [Raspberry Pi measurements](#raspberry-pi-measurements)
 9. [Earlier prototypes](#earlier-prototypes)
 10. [Licences and data](#licences-and-data)
 
@@ -41,8 +41,8 @@ measures the energy cost of PC versus BP updates on a small edge CPU, or uses th
 learning rule. *This statement must be confirmed by the related-work review before novelty is claimed.*
 
 **Contributions.**
-- **C1. A measured energy break-even** between PC and BP updates (here: ρ\* ≈ 16 against cloud BP in the cost model;
-  the Raspberry Pi measurement settles the on-device case).
+- **C1. A measured energy break-even** between PC and BP updates: ρ\* ≈ 16 against cloud BP in the cost model, and the
+  Raspberry Pi 5 measured at ρ ≈ 56–59; on the device itself BP is 3.4× cheaper than PC (1.07 vs 3.6 mJ per step).
 - **C2. A trigger assessment:** whether free energy detects accuracy loss under scene shift.
 - **C3. A controller and its evaluation:** a hysteresis policy compared with simpler switching rules.
 
@@ -51,7 +51,7 @@ learning rule. *This statement must be confirmed by the related-work review befo
 | Question | Hypothesis | Status |
 |---|---|---|
 | RQ1. Is normalized free energy a valid signal of model degradation? | AUROC ≥ 0.90 | **Open:** 0.80 in the pilot (windowed), 0.56 label-free on the person task |
-| RQ2. When is a PC update cheaper than a BP update? | A break-even point exists | **Answered in the model** against cloud BP (ρ\* ≈ 16; real Wi-Fi ≈ 1,800–49,000); against on-device BP: **Raspberry Pi measurement pending** |
+| RQ2. When is a PC update cheaper than a BP update? | A break-even point exists | **Answered and measured** (Raspberry Pi 5): against cloud BP, PC is cheaper (break-even ρ\* ≈ 16, measured ρ ≈ 56–59; 3.6 mJ vs 129–136 mJ per step on the Pi); against on-device BP, PC is **not** cheaper (3.6 vs 1.07 mJ) |
 | RQ3. Does the controller beat a periodic switcher at equal duty cycle? | Hybrid lies above the periodic switcher's energy-vs-accuracy curve | **Next experiment:** so far compared only with always-PC / always-BP (hybrid matched BP accuracy with ≈ 45 % cloud steps on MNIST) |
 
 **Academic feasibility.**
@@ -61,7 +61,7 @@ learning rule. *This statement must be confirmed by the related-work review befo
 | Algorithms and code | Ready | BP verified to ≈ 4×10⁻⁹ (finite differences, PyTorch); PC learns real held-out tasks; cloud BP server; closed-loop experiments |
 | Data | Ready | MNIST; COCO val2017 (public), with a damage generator |
 | Cloud | Ready | Azure Standard_DS1_v2 (1 vCPU) running the BP service |
-| Edge energy measurement | Needs hardware | Raspberry Pi + USB-C power meter (≈ €15–30) |
+| Edge energy measurement | **Done** | Raspberry Pi 5 + FNIRSI FNB58 USB-C power meter, 6 runs (December 2026) |
 | Time | Feasible if scope is held | Six-month master's thesis |
 | Risk | Managed | Every outcome is a result: if PC is more expensive, the measured break-even is itself the contribution |
 
@@ -71,7 +71,8 @@ security and privacy of offloading, production deployment.
 
 **Main conclusion so far** (details in [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md#7-what-this-means)): learn locally
 with PC by default; call the cloud only when local accuracy is not enough, preferably in batches. Rule: *choose PC
-whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Energy values are published estimates until the Pi measurements.
+whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Measured on a Raspberry Pi 5, a local PC step costs 3.6 mJ and a
+cloud step 129–136 mJ for the Pi alone (≈ 560 mJ for the whole system as built, 70 mJ in the best case for the cloud).
 
 ---
 
@@ -82,17 +83,18 @@ whenever ρ > ρ\* ≈ 16 and its accuracy is acceptable.* Energy values are pub
 | Is the BP implementation correct? | Yes | Finite-difference check over all 21,504 weights (max error ≈ 4×10⁻⁹) and match with PyTorch autograd |
 | Can PC learn a real task? | Yes | Person present/absent on COCO val2017 + YOLOv8n features: **BP 92.7 %, PC 90.2 %** test accuracy (chance 50 %, one seed) |
 | Does the cloud path behave the same as local? | Yes | Identical learning curves locally and on Azure (max Δ validation loss < 10⁻⁵) |
-| Can the cloud sit in the per-frame loop? | **No** | Median round trip 8.9 ms local, **78.6 ms Azure**, above the 33 ms frame period at 30 fps |
+| Can the cloud sit in the per-frame loop? | **No** | Median round trip 8.9 ms local, **78.6 ms Azure** (78.2 ms from the Raspberry Pi 5); a whole cloud step as built takes 307–319 ms. The frame period at 30 fps is 33 ms |
 | Does adapting under damage help? | Yes, a little | Person task: 0.778 → ≈ 0.81 accuracy during damage, no forgetting (retention ≥ 0.997) |
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
 | Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
-| What does a cloud step cost the whole system? | **≈ 70–5,800 mJ vs 0.17 mJ for a local PC step** | Modelled: camera radio + waiting + internet + cloud CPU, with measured round-trip and server time and published energy values ([details](docs/ENERGY_MODEL.md)) |
-| How does it scale to a whole city? | **Edge stays cheapest for this head** | 1,000 cameras with random damage and one smog episode: ≈ 2.7 J per camera per day on the cameras vs ≈ 1.4 kJ for a rented cloud share and ≥ 7 kJ for own GPU servers; the cloud wins only for learned parts above ≈ 180,000 weights ([details](docs/ENERGY_MODEL.md#65-a-whole-city-many-slow-edge-devices-vs-one-central-cloud)) |
+| What does a learning step cost on the edge device? | **PC 3.6 mJ, on-device BP 1.07 mJ, cloud BP 129–136 mJ** | **Measured** on a Raspberry Pi 5 with a USB power meter, 8 photos per step, 6 runs agreeing within 6 % ([details](docs/ENERGY_MODEL.md#8-raspberry-pi-5-measurements-20-december-2026)) |
+| What does a cloud step cost the whole system? | **≈ 560 mJ as built (70 mJ best case) vs 3.6 mJ for a local PC step** | Camera part measured on the Pi; internet and cloud CPU modelled with published values ([details](docs/ENERGY_MODEL.md)) |
+| How does it scale to a whole city? | **Edge stays cheapest for this head** | 1,000 cameras with random damage and one smog episode: ≈ 56 J per camera per day for PC on the cameras (17 J for BP) vs ≈ 1.3 kJ for a rented cloud share and ≥ 7 kJ for own GPU servers. At the measured price per calculation, a shared cloud beats PC on the camera once every layer relaxes and the learned part exceeds ≈ 7,500 weights ([details](docs/ENERGY_MODEL.md#65-a-whole-city-many-slow-edge-devices-vs-one-central-cloud)) |
 | What is the computational complexity? | **BP O(W), PC O(T·W) in general; here PC = W + W₂(2T+1)** | Counted with the real update code: at T = 20 a PC update is 21,760 MACs per photo vs 16,640 for the BP backward pass, so on-device BP is cheaper in arithmetic; PC's win is against *cloud* BP ([details](docs/ENERGY_MODEL.md#4b-computational-complexity)) |
-| Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 300× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
+| Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 14× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
 | Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
 
-**Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. Hardware measurements will fix where a Raspberry Pi actually sits on this axis.
+**Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. **Measured, a Raspberry Pi 5 sits at ρ ≈ 56–59**: above the break-even, so local PC beats cloud BP, but by a factor of about 3.5, far less than published smartphone values (ρ ≈ 1,800–49,000) suggested.
 
 ---
 
@@ -242,13 +244,15 @@ Every formula and symbol, the meaning of ρ* ≈ 16 and ρ = 100, and the full c
 
 | Connection | camera only (mJ) | whole system (mJ) |
 |---|---|---|
-| local PC, any connection | 0.17 | 0.17 |
-| cloud BP, Ethernet, binary (best case for the cloud) | 0 | 70 |
-| cloud BP, Wi-Fi bulk rate, binary | 20 | 89 |
-| cloud BP, Wi-Fi small transfers, JSON (as implemented) | 5,333 | 5,763 |
+| **local PC, any connection (measured, Raspberry Pi 5)** | **3.6** | **3.6** |
+| **cloud BP, Ethernet, JSON as built (camera measured)** | **129** | **559** |
+| **cloud BP, Wi-Fi, JSON as built (camera measured)** | **136** | **566** |
+| cloud BP, Ethernet, binary (best case for the cloud, modelled) | 0 | 70 |
+| cloud BP, Wi-Fi bulk rate, binary (published values) | 19 | 89 |
+| cloud BP, Wi-Fi small transfers, JSON (published values) | 5,331 | 5,760 |
 
-The round trip to Azure takes ≈ 92 ms, more than two video frames. Values for Wi-Fi, the internet and the cloud CPU
-are published estimates, not measurements on this hardware.
+A cloud step as built takes 307–319 ms, the round trip alone 78 ms: more than two video frames. The internet and
+cloud-CPU parts are published estimates; the published smartphone Wi-Fi values overstate the Pi's cost about 40-fold.
 
 ![Energy per learning step](docs/figures/energy_per_step.png)
 
@@ -259,10 +263,11 @@ are published estimates, not measurements on this hardware.
 ## What is not shown yet
 
 - **Labels are assumed known.** The closed-loop tests reveal the true label after each prediction (an upper bound). Agreed with the supervisor: real-world labels will come from a **larger teacher model in the cloud**, and the accuracy lost with imperfect labels is measured (section 6 above). The teacher is still **simulated** (random label errors); a real large detector's labels are not tested yet.
-- **No hardware energy measurement.** Every energy number is a model. The cost ratio ρ must be measured on the Raspberry Pi.
+- **Edge energy is measured on one device only** (one Raspberry Pi 5, numpy in Python). The energy per byte of a large
+  bulk transfer, and the radio's waiting power separately from the HTTP/JSON work, are not measured yet.
 - **No reliable label-free trigger** on the person task (AUROC 0.56).
 - **Synthetic damage only.** No real degraded video yet.
-- **Cloud, internet and waiting energy** are modelled with published values (see [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md)), not measured.
+- **Cloud CPU and internet energy** are modelled with published values (see [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md)), not measured.
 - **Some settings were run after seeing the first results.** All are reported, the pre-fixed one is marked.
 - The PC vs BP comparison in section 1 is one seed.
 
@@ -271,7 +276,7 @@ are published estimates, not measurements on this hardware.
 ## Repository layout
 
 ```
-config/           controller and energy configuration (energy constants are placeholders)
+config/           controller and energy configuration (used by the earlier prototypes; edge values now measured)
 server/           cloud BP service (FastAPI) used locally and on Azure
 src/learning/     numpy PC and BP learners, gradient checks (pc_vs_bp.py)
 scripts/          feature extraction, training, cloud runs, benchmarks, release check
@@ -280,7 +285,7 @@ experiments/
 logs/             result JSON files (figures are copied to docs/figures/)
 docs/
   figures/        figures shown in this README
-  RASPBERRY_PI.md step-by-step Pi test and power-measurement plan
+  RASPBERRY_PI.md Pi set-up and the power-measurement procedure as done
   ENERGY_MODEL.md all formulas, symbols and the whole-system energy model
 ```
 
@@ -306,6 +311,8 @@ pip install -r requirements.txt
 | City-scale fleet model | `python scripts/fleet_model.py` | docs/ENERGY_MODEL.md, section 6.5 |
 | Frame by frame vs batches | `python scripts/batching_model.py` | table and figure in docs/ENERGY_MODEL.md, section 6.4 |
 | Whole-system energy | `python scripts/system_energy_model.py` | tables and figures in docs/ENERGY_MODEL.md |
+| Pi energy phases (on the Raspberry Pi, power meter logging) | `python scripts/pi_energy_phases.py --network ethernet --url http://<SERVER_ADDRESS>:8000 --rest 120` | `logs/pi_phases_<host>_<time>.json` |
+| Pi energy per step | `python scripts/meter_to_energy.py --meter <meter.csv> --phases <phase logs> --auto-align` | mJ per step per phase, as in docs/ENERGY_MODEL.md, section 8 |
 | Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |
 | MNIST closed loop | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 5` | table in section 4 |
 
@@ -314,15 +321,21 @@ Replace `<SERVER_ADDRESS>` with your own server. No server address is published 
 
 ---
 
-## Raspberry Pi plan
+## Raspberry Pi measurements
 
-Full plan: [`docs/RASPBERRY_PI.md`](docs/RASPBERRY_PI.md). In short:
+Done on 20 December 2026 with a Raspberry Pi 5 (active cooler, Raspberry Pi OS Lite 64-bit) and a FNIRSI FNB58 USB-C
+power meter. Procedure: [`docs/RASPBERRY_PI.md`](docs/RASPBERRY_PI.md); results and method:
+[docs/ENERGY_MODEL.md, section 8](docs/ENERGY_MODEL.md#8-raspberry-pi-5-measurements-20-december-2026).
 
-1. Run the gradient checks on the Pi (ARM).
-2. `scripts/bench_edge.py`: milliseconds per PC and BP update, and network delay to the cloud.
-3. USB power meter: idle and load watts → joules per PC step, per frame, per transmitted byte.
-4. Compute the measured ρ and place the Pi on the break-even curves above.
-5. Replace the placeholder constants in `config/` and update this README.
+| Learning step (8 photos, T = 20) | Time per step | Energy above idle (median of 3 runs) |
+|---|---|---|
+| PC on the Pi | 2.72 ms | 3.65 mJ (Ethernet) · 3.58 mJ (Wi-Fi) |
+| BP on the Pi | 0.54 ms | 1.07 mJ · 1.06 mJ |
+| BP via Azure (8 JSON requests) | 307 ms · 319 ms | 129 mJ · 136 mJ |
+
+Idle power 3.5–3.7 W; round trip Pi → Azure 78.2 ms; 93.5 Mbit/s up, 42.0 Mbit/s down. The measured values replace the
+assumptions in `scripts/system_energy_model.py`, `scripts/batching_model.py` and `scripts/fleet_model.py` (price per
+calculation 20.9 nJ instead of 1 nJ). Runs from 19 December are a pilot only (under-voltage from a thin cable).
 
 ---
 
