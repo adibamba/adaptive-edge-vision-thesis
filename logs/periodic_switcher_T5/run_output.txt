@@ -1,0 +1,47 @@
+seed 0 done
+seed 1 done
+seed 2 done
+seed 3 done
+seed 4 done
+
+paired: controller minus periodic switcher at the same duty cycle, accuracy during damage (mean +- s.e. over runs, runs won):
+  hybrid       +0.0014 +- 0.0018   (8/40)
+  hybrid_maha  +0.0024 +- 0.0017   (9/40)
+  hybrid_shift +0.0016 +- 0.0015   (20/40)
+  hybrid_lab   +0.0021 +- 0.0019   (15/40)
+  oracle       +0.0012 +- 0.0015   (21/40)
+
+strategy          duty   BP steps (in damage)  acc_drift   acc_all  retention   edge energy (mJ, measured Pi values)
+hybrid           0.11     28.2 ( 19.5)       0.8068    0.8879   1.000       8662.7
+hybrid_maha      0.09     21.6 ( 19.5)       0.8077    0.8883   1.000       4471.0
+hybrid_shift     0.44    110.0 ( 98.2)       0.8104    0.8894   0.999       3038.1
+hybrid_lab       0.24     60.9 ( 52.8)       0.8098    0.8891   0.999       2185.8
+oracle           0.40    100.0 (100.0)       0.8096    0.8889   0.999       2614.8
+pc               0.00      0.0 (  0.0)       0.8041    0.8868   1.000       1431.2
+bp               1.00    250.0 (100.0)       0.8097    0.8911   0.999       4024.5
+periodic_0       0.00      0.0 (  0.0)       0.8041    0.8868   1.000       1431.2
+random_0         0.00      0.0 (  0.0)       0.8041    0.8868   1.000       1431.2
+periodic_0.1     0.10     25.8 (  8.4)       0.8046    0.8876   1.000       2525.4
+random_0.1       0.06     14.0 (  4.0)       0.8046    0.8871   1.000       1687.9
+periodic_0.2     0.20     51.0 ( 18.0)       0.8070    0.8885   0.999       2569.7
+random_0.2       0.22     54.0 ( 26.0)       0.8044    0.8876   0.999       2340.2
+periodic_0.3     0.30     75.6 ( 28.8)       0.8077    0.8890   0.999       3116.8
+random_0.3       0.37     92.0 ( 44.0)       0.8074    0.8888   0.999       2850.1
+periodic_0.4     0.40    100.0 ( 40.0)       0.8084    0.8894   0.999       3167.6
+random_0.4       0.34     86.0 ( 38.0)       0.8067    0.8887   0.999       2780.7
+periodic_0.5     0.50    124.2 ( 51.6)       0.8097    0.8903   0.999       3697.5
+random_0.5       0.47    118.0 ( 50.0)       0.8084    0.8896   0.999       3196.9
+periodic_0.6     0.59    148.4 ( 63.2)       0.8099    0.8904   0.999       3764.2
+random_0.6       0.71    178.0 ( 70.0)       0.8090    0.8901   0.999       3744.5
+periodic_0.8     0.79    198.6 ( 82.8)       0.8114    0.8910   0.999       4413.3
+random_0.8       0.79    198.0 ( 80.0)       0.8092    0.8906   0.999       3802.4
+periodic_1       1.00    250.0 (100.0)       0.8097    0.8911   0.999       4024.5
+random_1         1.00    250.0 (100.0)       0.8097    0.8911   0.999       4024.5
+
+controller vs blind switchers at the SAME duty cycle (acc during damage):
+  hybrid     duty 0.11: controller 0.8068 | periodic 0.8048 | random 0.8045   || at equal energy (8663 mJ): periodic 0.8114, random 0.8097
+  hybrid_maha duty 0.09: controller 0.8077 | periodic 0.8045 | random 0.8046   || at equal energy (4471 mJ): periodic 0.8114, random 0.8097
+  hybrid_shift duty 0.44: controller 0.8104 | periodic 0.8089 | random 0.8081   || at equal energy (3038 mJ): periodic 0.8076, random 0.8079
+  hybrid_lab duty 0.24: controller 0.8098 | periodic 0.8073 | random 0.8049   || at equal energy (2186 mJ): periodic 0.8044, random 0.8045
+  oracle     duty 0.40: controller 0.8096 | periodic 0.8084 | random 0.8077   || at equal energy (2615 mJ): periodic 0.8070, random 0.8058
+saved logs/periodic_switcher_T5

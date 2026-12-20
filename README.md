@@ -2,7 +2,7 @@
 
 Master's thesis code and results. The idea: an edge camera adapts a small classifier head **locally with Predictive Coding (PC)**, or sends the update to a **cloud Backpropagation (BP)** service, and a controller chooses between them to save energy at acceptable accuracy.
 
-> **Status (December 2026): work in progress.**
+> **Status (20 December 2026): all experiments done; thesis writing in progress.**
 > All accuracy numbers below are measured on held-out data. **Edge energy is now measured on a Raspberry Pi 5** with a USB power meter (20 Dec 2026: 3 Ethernet + 3 Wi-Fi runs, clean power): a PC step, an on-device BP step and a cloud BP step. The internet's and the cloud CPU's energy remain modelled with published values. See [Raspberry Pi measurements](#raspberry-pi-measurements) and [What is not shown yet](#what-is-not-shown-yet).
 
 ---
@@ -37,22 +37,26 @@ to learn with BP. The thesis does not assume that one learning rule wins; it mea
 
 **Research gap.** Published work covers where to run inference (inference offloading), memory-efficient on-device
 training, test-time adaptation (e.g. TENT), and the theory linking PC to BP. Little work, as far as we can find,
-measures the energy cost of PC versus BP updates on a small edge CPU, or uses the network's free energy to *choose* the
-learning rule. *This statement must be confirmed by the related-work review before novelty is claimed.*
+measures the energy cost of PC versus BP updates on a small edge CPU, or uses a free-energy signal to *choose* the
+learning rule. A literature check (20 Dec 2026, [docs/RELATED_WORK.md](docs/RELATED_WORK.md)) found neighbouring work on PC
+accuracy, on-device BP training energy and cloud-assisted video adaptation, but none that combines them; the supervisor should
+confirm this "to our knowledge" claim.
 
 **Contributions.**
 - **C1. A measured energy break-even** between PC and BP updates: ρ\* ≈ 16 against cloud BP in the cost model, and the
   Raspberry Pi 5 measured at ρ ≈ 56–59; on the device itself BP is 3.4× cheaper than PC (1.07 vs 3.6 mJ per step).
-- **C2. A trigger assessment:** whether free energy detects accuracy loss under scene shift.
-- **C3. A controller and its evaluation:** a hysteresis policy compared with simpler switching rules.
+- **C2. A trigger assessment:** per-photo free energy does not detect scene damage (AUROC ≈ 0.6), a window mean-shift test
+  of the YOLO feature does (AUROC 0.999–1.000 at severities 3 and 5, 0.95 over all severities).
+- **C3. A controller and its evaluation:** the hysteresis controller beats a blind periodic switcher by 1.7–2.7 points at the
+  same cloud share where PC lags BP (MNIST); where PC matches BP (person task) no policy beats always-PC.
 
 **Research questions, hypotheses and current status.**
 
 | Question | Hypothesis | Status |
 |---|---|---|
-| RQ1. Is normalized free energy a valid signal of model degradation? | AUROC ≥ 0.90 | **Open:** 0.80 in the pilot (windowed), 0.56 label-free on the person task |
+| RQ1. Is normalized free energy a valid signal of model degradation? | AUROC ≥ 0.90 | **Answered:** per-photo free energy, no (≈ 0.6); window mean-shift test (the Gaussian free energy of the mean feature), **yes: 0.999–1.000** at severity 3–5, 0.95 overall ([details](docs/RESULTS_RQ1_RQ3.md)) |
 | RQ2. When is a PC update cheaper than a BP update? | A break-even point exists | **Answered and measured** (Raspberry Pi 5): against cloud BP, PC is cheaper (break-even ρ\* ≈ 16, measured ρ ≈ 56–59; 3.6 mJ vs 129–136 mJ per step on the Pi); against on-device BP, PC is **not** cheaper (3.6 vs 1.07 mJ) |
-| RQ3. Does the controller beat a periodic switcher at equal duty cycle? | Hybrid lies above the periodic switcher's energy-vs-accuracy curve | **Next experiment:** so far compared only with always-PC / always-BP (hybrid matched BP accuracy with ≈ 45 % cloud steps on MNIST) |
+| RQ3. Does the controller beat a periodic switcher at equal duty cycle? | Hybrid lies above the periodic switcher's energy-vs-accuracy curve | **Answered:** yes on MNIST (+2.7 / +1.7 points at the same cloud share, every seed; above the whole curve); no measurable difference on the person task, where PC matches BP and even the oracle gains < 0.2 points ([details](docs/RESULTS_RQ1_RQ3.md)) |
 
 **Academic feasibility.**
 
@@ -81,20 +85,21 @@ cloud step 129–136 mJ for the Pi alone (≈ 560 mJ for the whole system as bui
 | Question | Result | Evidence |
 |---|---|---|
 | Is the BP implementation correct? | Yes | Finite-difference check over all 21,504 weights (max error ≈ 4×10⁻⁹) and match with PyTorch autograd |
-| Can PC learn a real task? | Yes | Person present/absent on COCO val2017 + YOLOv8n features: **BP 92.7 %, PC 90.2 %** test accuracy (chance 50 %, one seed) |
+| Can PC learn a real task? | Yes | Person present/absent on COCO val2017 + YOLOv8n features, 10 seeds: **BP 91.8 ± 0.8 %, PC 91.6 ± 0.9 %** test accuracy (chance 50 %; paired difference not significant, p = 0.58) |
 | Does the cloud path behave the same as local? | Yes | Identical learning curves locally and on Azure (max Δ validation loss < 10⁻⁵) |
 | Can the cloud sit in the per-frame loop? | **No** | Median round trip 8.9 ms local, **78.6 ms Azure** (78.2 ms from the Raspberry Pi 5); a whole cloud step as built takes 307–319 ms. The frame period at 30 fps is 33 ms |
 | Does adapting under damage help? | Yes, a little | Person task: 0.778 → ≈ 0.81 accuracy during damage, no forgetting (retention ≥ 0.997) |
 | Is PC as accurate as BP? | Yes, with enough relaxation steps | Person task: difference 0.000 ± 0.002 over 40 runs; MNIST with a short budget: PC 4–6 points behind |
-| Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate *and* communication is expensive |
+| Does the hybrid controller save energy? | **Only in a narrow regime** | Its cost is a mix of the two fixed learners, so at equal accuracy it cannot beat the cheaper one. It pays off only when PC is clearly less accurate; on MNIST it then beats every blind switcher and always-BP |
 | What does a learning step cost on the edge device? | **PC 3.6 mJ, on-device BP 1.07 mJ, cloud BP 129–136 mJ** | **Measured** on a Raspberry Pi 5 with a USB power meter, 8 photos per step, 6 runs agreeing within 6 % ([details](docs/ENERGY_MODEL.md#8-raspberry-pi-5-measurements-20-december-2026)) |
 | What does a cloud step cost the whole system? | **≈ 560 mJ as built (70 mJ best case) vs 3.6 mJ for a local PC step** | Camera part measured on the Pi; internet and cloud CPU modelled with published values ([details](docs/ENERGY_MODEL.md)) |
 | How does it scale to a whole city? | **Edge stays cheapest for this head** | 1,000 cameras with random damage and one smog episode: ≈ 56 J per camera per day for PC on the cameras (17 J for BP) vs ≈ 1.3 kJ for a rented cloud share and ≥ 7 kJ for own GPU servers. At the measured price per calculation, a shared cloud beats PC on the camera once every layer relaxes and the learned part exceeds ≈ 7,500 weights ([details](docs/ENERGY_MODEL.md#65-a-whole-city-many-slow-edge-devices-vs-one-central-cloud)) |
 | What is the computational complexity? | **BP O(W), PC O(T·W) in general; here PC = W + W₂(2T+1)** | Counted with the real update code: at T = 20 a PC update is 21,760 MACs per photo vs 16,640 for the BP backward pass, so on-device BP is cheaper in arithmetic; PC's win is against *cloud* BP ([details](docs/ENERGY_MODEL.md#4b-computational-complexity)) |
 | Does sending photos in batches help the cloud? | **Yes, but not enough** | Up to 100× less camera energy than contacting the cloud after every step, but still ≈ 14× local PC, and the improved model arrives seconds to minutes late ([details](docs/ENERGY_MODEL.md#64-frame-by-frame-vs-in-batches)) |
-| Is there a reliable label-free trigger? | **Not yet** | Free-energy signal detects strong noise but not blur/dark/fog on the person task (AUROC 0.56) |
+| Is there a reliable label-free trigger? | **Yes, at the window level** | Per-photo free energy fails (dark and fog photos look *more* typical). A mean-shift test of the window's mean YOLO feature reaches AUROC 0.999–1.000 over 40 photos and costs 256 additions per photo ([details](docs/RESULTS_RQ1_RQ3.md#rq1-a-label-free-signal-that-detects-scene-damage)) |
+| Does the controller beat a blind switcher? | **Yes, where PC lags BP** | MNIST: +2.7 points over a periodic switcher at the same cloud share, near always-BP accuracy for 6–7 % less energy. Person task: no measurable difference; always-PC is cheapest ([details](docs/RESULTS_RQ1_RQ3.md#rq3-does-the-controller-beat-a-blind-switcher-that-uses-the-cloud-equally-often)) |
 
-**Main conclusion so far:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. **Measured, a Raspberry Pi 5 sits at ρ ≈ 56–59**: above the break-even, so local PC beats cloud BP, but by a factor of about 3.5, far less than published smartphone values (ρ ≈ 1,800–49,000) suggested.
+**Main conclusion:** the right choice between PC and BP is decided by a **break-even cost ratio** between sending one byte and doing one multiply-accumulate (≈ 13–16 on the person task, ≈ 45–56 on MNIST). Below it, always-BP wins; above it, always-PC wins. A switching controller helps only when PC loses accuracy. **Measured, a Raspberry Pi 5 sits at ρ ≈ 56–59**: above the break-even, so local PC beats cloud BP, but by a factor of about 3.5, far less than published smartphone values (ρ ≈ 1,800–49,000) suggested.
 
 ---
 
@@ -121,13 +126,14 @@ cloud step 129–136 mJ for the Pi alone (≈ 560 mJ for the whole system as bui
 
 2,000 balanced COCO val2017 photos (person clearly visible vs. no person), YOLOv8n features, 256-64-2 head, 400 test photos.
 
-| Learner | Test accuracy |
-|---|---|
-| Majority baseline | 0.500 |
-| BP (numpy) | **0.927** |
-| PC (numpy) | **0.902** |
+| Learner | Test accuracy, seed 0 | Mean ± s.d., 10 seeds |
+|---|---|---|
+| Majority baseline | 0.500 | 0.500 |
+| BP (numpy) | 0.927 | **0.918 ± 0.008** |
+| PC (numpy) | 0.902 | **0.916 ± 0.009** |
 
-The mean cosine between the PC update and the true BP gradient was 0.999 during training. One seed, so no error bars yet.
+The mean cosine between the PC update and the true BP gradient was 0.999 during training. Seed 0 had the largest gap; over
+10 seeds the paired difference is 0.002 ± 0.012 (p = 0.58), so PC and BP are equally accurate on this task.
 
 ![Learning curves of BP and PC on the person task](docs/figures/learning_person.png)
 
@@ -151,7 +157,7 @@ The machine does not change what is learned, only the delay. The Azure VM is CPU
 
 *The energy panel in this figure is empty on purpose: no energy was measured.*
 
-### 3. Free-energy damage detector (pilot)
+### 3. Free-energy damage detector (pilot; superseded by the window test in [docs/RESULTS_RQ1_RQ3.md](docs/RESULTS_RQ1_RQ3.md))
 
 | Signal | AUROC | Comment |
 |---|---|---|
@@ -265,11 +271,12 @@ cloud-CPU parts are published estimates; the published smartphone Wi-Fi values o
 - **Labels are assumed known.** The closed-loop tests reveal the true label after each prediction (an upper bound). Agreed with the supervisor: real-world labels will come from a **larger teacher model in the cloud**, and the accuracy lost with imperfect labels is measured (section 6 above). The teacher is still **simulated** (random label errors); a real large detector's labels are not tested yet.
 - **Edge energy is measured on one device only** (one Raspberry Pi 5, numpy in Python). The energy per byte of a large
   bulk transfer, and the radio's waiting power separately from the HTTP/JSON work, are not measured yet.
-- **No reliable label-free trigger** on the person task (AUROC 0.56).
+- **The label-free trigger is tested on synthetic damage only.** The window mean-shift test works there (AUROC ≥ 0.999 at
+  severity 3–5); real degraded video may shift the features differently. The MNIST controller still uses revealed labels.
 - **Synthetic damage only.** No real degraded video yet.
 - **Cloud CPU and internet energy** are modelled with published values (see [docs/ENERGY_MODEL.md](docs/ENERGY_MODEL.md)), not measured.
 - **Some settings were run after seeing the first results.** All are reported, the pre-fixed one is marked.
-- The PC vs BP comparison in section 1 is one seed.
+- RQ3 on the person task cannot separate controllers: PC and BP differ by only 0.6 points there.
 
 ---
 
@@ -287,6 +294,8 @@ docs/
   figures/        figures shown in this README
   RASPBERRY_PI.md Pi set-up and the power-measurement procedure as done
   ENERGY_MODEL.md all formulas, symbols and the whole-system energy model
+  RESULTS_RQ1_RQ3.md trigger signals (RQ1), controller vs blind switchers (RQ3), 10-seed PC vs BP
+  RELATED_WORK.md related work and the novelty claim
 ```
 
 ---
@@ -315,8 +324,14 @@ pip install -r requirements.txt
 | Pi energy per step | `python scripts/meter_to_energy.py --meter <meter.csv> --phases <phase logs> --auto-align` | mJ per step per phase, as in docs/ENERGY_MODEL.md, section 8 |
 | Redraw closed-loop figures | `python scripts/replot_closed_loop.py` | `docs/figures/cl_person.png`, `cl_mnist.png` |
 | MNIST closed loop | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 5` | table in section 4 |
+| RQ1 trigger signals | `python scripts/trigger_signals_person.py --windows 1,5,8,40` | AUROC table in docs/RESULTS_RQ1_RQ3.md (needs `logs/val2017_person_damaged.npz`) |
+| RQ3, person task | `python scripts/periodic_switcher_person.py --T 5 --out logs/periodic_switcher_T5` | controller vs periodic switcher, docs/RESULTS_RQ1_RQ3.md |
+| RQ3, MNIST | `python experiments/mnist_closed_loop/mnist_closed_loop.py --data <MNIST_RAW_FOLDER> --seeds 3 --T 2 --periodic --out results_periodic_T2`, then `rq3_summary.py` | +2.7 points over the periodic switcher |
+| PC vs BP, 10 seeds | `python scripts/learning_person.py --seed <0-9> --out logs/learning_person_seeds/seed<k>` | 0.918 vs 0.916 |
 
-Feature extraction from COCO needs `ultralytics` and the COCO val2017 images (not included, see below).
+Feature extraction from COCO needs `ultralytics` and the COCO val2017 images (not included, see below). The damaged-photo
+features (`logs/val2017_person_damaged.npz`, 9.5 MB, not committed) come from `python scripts/extract_val2017_damaged.py
+--images <COCO val2017 folder>` (about 20 minutes on a 2-core CPU).
 Replace `<SERVER_ADDRESS>` with your own server. No server address is published in this repository.
 
 ---
