@@ -5,9 +5,20 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 > **Status (20 December 2026): all experiments done; thesis writing in progress.**
 > All accuracy numbers below are measured on held-out data. **Edge energy is now measured on a Raspberry Pi 5** with a USB power meter (20 Dec 2026: 3 Ethernet + 3 Wi-Fi runs, clean power): a PC step, an on-device BP step and a cloud BP step. The internet's and the cloud CPU's energy remain modelled with published values. See [Raspberry Pi measurements](#raspberry-pi-measurements) and [What is not shown yet](#what-is-not-shown-yet).
 
+
+## Video (5 min)
+
+[![Watch the 5-minute thesis video](docs/video_thumbnail.jpg)](docs/video/thesis_video_5min.mp4)
+
+A narrated walk-through: the idea in simple words, what PC and BP are, the Raspberry Pi 5 setup and power meter,
+the Azure benchmark, the measured energy per learning step, the answers to the three research questions, and a
+1,000-camera city model. Subtitles are burnt in; a separate [subtitle file (.srt)](docs/video/thesis_video_5min.srt)
+is included. Click the image, then use *View raw* if the video does not start playing.
+
 ---
 
 ## Contents
+- [Video (5 min)](#video-5-min)
 0. [The research: topic, goal, gap, questions, feasibility](#the-research)
 1. [Headline results](#headline-results)
 2. [System overview](#system-overview)
