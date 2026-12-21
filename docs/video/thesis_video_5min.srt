@@ -1,328 +1,328 @@
 1
-00:01:02,767 --> 00:01:04,477
-A surveillance camera loses
-
-2
-00:01:04,507 --> 00:01:06,777
-accuracy when the scene changes.
-
-3
-00:01:06,807 --> 00:01:09,577
-At night, in fog, with blur or noise.
-
-4
-00:01:09,607 --> 00:01:11,217
-It can learn on the camera with
-
-5
-00:01:11,247 --> 00:01:13,417
-predictive coding or send the update
-
-6
-00:01:13,447 --> 00:01:15,467
-to the cloud for backpropagation.
-
-7
-00:01:15,507 --> 00:01:17,687
-Which one costs less energy?
-
-8
-00:01:50,600 --> 00:01:53,810
-A frozen YOLOv8 detector feeds
-
-9
-00:01:53,840 --> 00:01:55,920
-a small head that learns.
-
-10
-00:01:56,180 --> 00:01:58,320
-A controller decides where it learns:
-
-11
-00:01:58,380 --> 00:02:01,660
-on the Raspberry Pi or on a server in Azure.
-
-12
-00:02:05,600 --> 00:02:08,220
-First, I prepared the Raspberry Pi 5.
-
-13
-00:02:08,480 --> 00:02:11,610
-In Raspberry Pi Imager, I chose the Lite operating
-
-14
-00:02:11,640 --> 00:02:15,030
-system, named the Pi edgepi, set up the user
-
-15
-00:02:15,060 --> 00:02:18,680
-and Wi-Fi, turned on SSH and wrote the card.
-
-16
-00:02:34,200 --> 00:02:36,570
-Then I put a USB power meter
-
-17
-00:02:36,600 --> 00:02:38,540
-in the Pi's supply cable.
-
-18
-00:02:38,600 --> 00:02:40,530
-Every watt the Pi uses passes through
-
-19
-00:02:40,560 --> 00:02:43,200
-it and the readings go to my PC.
-
-20
-00:02:47,200 --> 00:02:50,240
-From the PC, I connected over SSH,
-
-21
-00:02:50,560 --> 00:02:52,530
-cloned my thesis code and checked that
-
-22
-00:02:52,560 --> 00:02:54,740
-the gradients are correct on the Pi.
-
-23
-00:03:01,800 --> 00:03:04,070
-Next, the cloud server on Azure.
-
-24
-00:03:04,100 --> 00:03:07,780
-The benchmark shows a round trip of about 78 ms.
-
-25
-00:03:14,800 --> 00:03:15,940
-Then the measurement.
-
-26
-00:03:16,080 --> 00:03:18,390
-The Pi runs fixed phases: idle,
-
-27
-00:03:18,420 --> 00:03:20,810
-predictive coding, backpropagation on the
-
-28
-00:03:20,840 --> 00:03:23,290
-Pi and backpropagation in the cloud.
-
-29
-00:03:23,320 --> 00:03:25,620
-Each burst on the meter is one phase.
-
-30
-00:03:43,400 --> 00:03:46,490
-One learning step costs 3.6 mJ with
-
-31
-00:03:46,520 --> 00:03:48,710
-predictive coding on the Pi but about
-
-32
-00:03:48,740 --> 00:03:52,280
-130 mJ when the Pi calls the cloud.
-
-33
-00:03:52,480 --> 00:03:55,380
-Learning locally is up to 38 times cheaper.
-
-34
-00:04:38,200 --> 00:04:40,090
-A window test on the camera's features
-
-35
-00:04:40,120 --> 00:04:43,220
-detects scene damage almost perfectly.
-
-36
-00:04:43,280 --> 00:04:45,810
-The Pi sits well above the break-even point,
-
-37
-00:04:45,840 --> 00:04:48,690
-so local learning wins, and a smart controller beats
-
-38
-00:04:48,720 --> 00:04:51,120
-blind switching when the two methods differ.
-
-39
-00:04:58,200 --> 00:04:59,920
-Learn locally by default.
-
-40
-00:05:00,080 --> 00:00:22,270
-The code, data, and thesis are on my GitHub.
-
-41
 00:00:22,300 --> 00:00:23,500
 Before the details,
 
-42
+2
 00:00:24,000 --> 00:00:25,820
 here is the idea in simple words.
 
-43
+3
 00:00:25,960 --> 00:00:27,570
 A security camera has a small
 
-44
+4
 00:00:27,600 --> 00:00:29,120
 brain that spots people.
 
-45
+5
 00:00:29,160 --> 00:00:31,970
 When it gets dark or foggy, the picture changes,
 
-46
+6
 00:00:32,000 --> 00:00:34,440
 and the brain starts making mistakes.
 
-47
+7
 00:00:34,520 --> 00:00:36,880
 So the camera has to keep learning.
 
-48
+8
 00:00:36,940 --> 00:00:40,050
 It can learn by itself, right inside the camera.
 
-49
+9
 00:00:40,080 --> 00:00:43,690
 Or it can send its pictures to a big computer far away,
 
-50
+10
 00:00:43,720 --> 00:00:46,220
 in the cloud, and wait for the answer.
 
-51
+11
 00:00:46,360 --> 00:00:49,350
 Every message over the internet costs energy,
 
-52
+12
 00:00:49,380 --> 00:00:52,130
 a bit like a phone bill that grows with every call.
 
-53
+13
 00:00:52,160 --> 00:00:54,750
 My project measures which way uses less
 
-54
+14
 00:00:54,780 --> 00:00:56,710
 energy, and builds a small helper
 
-55
+15
 00:00:56,740 --> 00:00:58,830
 that decides by itself when to learn on
 
-56
+16
 00:00:58,860 --> 00:01:01,020
 the camera and when to ask the cloud.
 
-57
+17
+00:01:02,767 --> 00:01:04,477
+A surveillance camera loses
+
+18
+00:01:04,507 --> 00:01:06,777
+accuracy when the scene changes.
+
+19
+00:01:06,807 --> 00:01:09,577
+At night, in fog, with blur or noise.
+
+20
+00:01:09,607 --> 00:01:11,217
+It can learn on the camera with
+
+21
+00:01:11,247 --> 00:01:13,417
+predictive coding or send the update
+
+22
+00:01:13,447 --> 00:01:15,467
+to the cloud for backpropagation.
+
+23
+00:01:15,507 --> 00:01:17,687
+Which one costs less energy?
+
+24
 00:01:18,767 --> 00:01:20,907
 So what are the two ways of learning?
 
-58
+25
 00:01:21,147 --> 00:01:22,477
 Backpropagation, or BP,
 
-59
+26
 00:01:22,507 --> 00:01:24,917
 is how most AI learns today.
 
-60
+27
 00:01:24,947 --> 00:01:26,557
 The network makes a guess,
 
-61
+28
 00:01:26,587 --> 00:01:28,797
 checks the error at the end and sends that
 
-62
+29
 00:01:28,827 --> 00:01:31,057
 error backwards through every layer.
 
-63
+30
 00:01:31,087 --> 00:01:33,017
 It is exact, but every layer
 
-64
+31
 00:01:33,047 --> 00:01:34,827
 has to wait for the others.
 
-65
+32
 00:01:34,907 --> 00:01:36,577
 Predictive coding, or PC,
 
-66
+33
 00:01:36,607 --> 00:01:38,947
 is inspired by the brain.
 
-67
+34
 00:01:39,027 --> 00:01:41,857
 Each layer predicts the layer below it and fixes
 
-68
+35
 00:01:41,887 --> 00:01:45,467
 its own small error talking only to its neighbours.
 
-69
+36
 00:01:45,647 --> 00:01:47,097
 That makes it a good fit for
 
-70
+37
 00:01:47,127 --> 00:01:48,907
 learning on a small device.
 
-71
+38
+00:01:50,600 --> 00:01:53,810
+A frozen YOLOv8 detector feeds
+
+39
+00:01:53,840 --> 00:01:55,920
+a small head that learns.
+
+40
+00:01:56,180 --> 00:01:58,320
+A controller decides where it learns:
+
+41
+00:01:58,380 --> 00:02:01,660
+on the Raspberry Pi or on a server in Azure.
+
+42
+00:02:05,600 --> 00:02:08,220
+First, I prepared the Raspberry Pi 5.
+
+43
+00:02:08,480 --> 00:02:11,610
+In Raspberry Pi Imager, I chose the Lite operating
+
+44
+00:02:11,640 --> 00:02:15,030
+system, named the Pi edgepi, set up the user
+
+45
+00:02:15,060 --> 00:02:18,680
+and Wi-Fi, turned on SSH and wrote the card.
+
+46
+00:02:34,200 --> 00:02:36,570
+Then I put a USB power meter
+
+47
+00:02:36,600 --> 00:02:38,540
+in the Pi's supply cable.
+
+48
+00:02:38,600 --> 00:02:40,530
+Every watt the Pi uses passes through
+
+49
+00:02:40,560 --> 00:02:43,200
+it and the readings go to my PC.
+
+50
+00:02:47,200 --> 00:02:50,240
+From the PC, I connected over SSH,
+
+51
+00:02:50,560 --> 00:02:52,530
+cloned my thesis code and checked that
+
+52
+00:02:52,560 --> 00:02:54,740
+the gradients are correct on the Pi.
+
+53
+00:03:01,800 --> 00:03:04,070
+Next, the cloud server on Azure.
+
+54
+00:03:04,100 --> 00:03:07,780
+The benchmark shows a round trip of about 78 ms.
+
+55
+00:03:14,800 --> 00:03:15,940
+Then the measurement.
+
+56
+00:03:16,080 --> 00:03:18,390
+The Pi runs fixed phases: idle,
+
+57
+00:03:18,420 --> 00:03:20,810
+predictive coding, backpropagation on the
+
+58
+00:03:20,840 --> 00:03:23,290
+Pi and backpropagation in the cloud.
+
+59
+00:03:23,320 --> 00:03:25,620
+Each burst on the meter is one phase.
+
+60
+00:03:43,400 --> 00:03:46,490
+One learning step costs 3.6 mJ with
+
+61
+00:03:46,520 --> 00:03:48,710
+predictive coding on the Pi but about
+
+62
+00:03:48,740 --> 00:03:52,280
+130 mJ when the Pi calls the cloud.
+
+63
+00:03:52,480 --> 00:03:55,380
+Learning locally is up to 38 times cheaper.
+
+64
 00:04:02,400 --> 00:04:05,860
 Now imagine a whole city with a thousand cameras.
 
-72
+65
 00:04:05,980 --> 00:04:09,030
 In my model, damage comes at random and one smog
 
-73
+66
 00:04:09,060 --> 00:04:13,150
 episode hits 70% of the cameras at the same time.
 
-74
+67
 00:04:13,180 --> 00:04:15,350
 Learning on each camera with PC costs
 
-75
+68
 00:04:15,380 --> 00:04:18,210
 about 56 joules per camera per day.
 
-76
+69
 00:04:18,240 --> 00:04:20,450
 A rented share of a cloud server costs
 
-77
+70
 00:04:20,480 --> 00:04:24,820
 about 1.3 kilojoules, around 23 times more.
 
-78
+71
 00:04:24,860 --> 00:04:26,890
 Running our own cloud servers is worse,
 
-79
+72
 00:04:26,920 --> 00:04:30,070
 about 26 kilojoules per camera because the
 
-80
+73
 00:04:30,100 --> 00:04:32,820
 servers use power even while they wait.
 
-81
+74
 00:04:32,940 --> 00:04:34,930
 Learning on the edge stays cheap,
 
-82
+75
 00:04:34,960 --> 00:04:36,440
 however big the city gets.
+
+76
+00:04:38,200 --> 00:04:40,090
+A window test on the camera's features
+
+77
+00:04:40,120 --> 00:04:43,220
+detects scene damage almost perfectly.
+
+78
+00:04:43,280 --> 00:04:45,810
+The Pi sits well above the break-even point,
+
+79
+00:04:45,840 --> 00:04:48,690
+so local learning wins, and a smart controller beats
+
+80
+00:04:48,720 --> 00:04:51,120
+blind switching when the two methods differ.
+
+81
+00:04:58,200 --> 00:04:59,920
+Learn locally by default.
+
+82
+00:05:00,080 --> 00:05:02,680
+The code, data, and thesis are on my GitHub.
 
