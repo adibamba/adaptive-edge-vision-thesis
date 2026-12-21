@@ -8,12 +8,12 @@ Master's thesis code and results. The idea: an edge camera adapts a small classi
 
 ## Video (5 min)
 
-[![Watch the 5-minute thesis video](docs/video_thumbnail.jpg)](docs/video/thesis_video_5min.mp4)
+[![Watch the 5-minute thesis video on YouTube](docs/video_thumbnail.jpg)](https://youtu.be/p5i9g0xHkQ0)
 
 A narrated walk-through: the idea in simple words, what PC and BP are, the Raspberry Pi 5 setup and power meter,
 the Azure benchmark, the measured energy per learning step, the answers to the three research questions, and a
 1,000-camera city model. Subtitles are burnt in; a separate [subtitle file (.srt)](docs/video/thesis_video_5min.srt)
-is included. Click the image, then use *View raw* if the video does not start playing.
+is included. Click the image to watch it on YouTube (with chapters), or open the [video file in this repo](docs/video/thesis_video_5min.mp4).
 
 ---
 
