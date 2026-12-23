@@ -6,11 +6,11 @@
 
 **Result:** a learning step on the camera costs **3.6 mJ**; the same step through the cloud costs the camera **129–136 mJ**, up to **38× more**, at the same accuracy (PC 91.6 % vs BP 91.8 %, 10 seeds, difference not significant). A cloud round trip (78 ms) is also too slow for a 30 fps video loop. Default: learn on the camera, call the cloud only when local accuracy is not enough.
 
-[Watch the 5-minute video](https://youtu.be/p5i9g0xHkQ0) · [Architecture](#2-architecture) · [Key decisions](docs/DECISIONS.md) · [Results](docs/RESULTS.md) · [Reproduce](#6-how-to-reproduce)
+[Watch the 8-minute video](https://youtu.be/xBufMvoy9_U) · [Architecture](#2-architecture) · [Key decisions](docs/DECISIONS.md) · [Results](docs/RESULTS.md) · [Reproduce](#6-how-to-reproduce)
 
 > **Status (20 December 2026): all experiments done; thesis writing in progress.** Edge energy is measured on a Raspberry Pi 5 (3 Ethernet + 3 Wi-Fi runs). Internet and cloud-CPU energy are modelled with published values. See [Limitations](#7-limitations-and-what-is-not-shown-yet).
 
-[![Watch the 5-minute thesis video on YouTube](docs/video_thumbnail.jpg)](https://youtu.be/p5i9g0xHkQ0)
+[![Watch the 8-minute thesis video on YouTube](docs/video_thumbnail.jpg)](https://youtu.be/xBufMvoy9_U)
 
 ---
 
